@@ -1,3 +1,4 @@
+#include "NC_Offsets.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_TypeDefinition.h                                       *
@@ -435,22 +436,22 @@ public:
         dim_[0] = 0;
         dim_[1] = 0;
     }
-    Matrix(int nr, int nc) : v_(nr*nc) 
+    Matrix(int nr, int nc) : v_(nc_index::dimension(nc_index::product(nr, nc)))
     {
         dim_[0] = nr;
         dim_[1] = nc;
     }
-    Matrix(int nr, int nc, T s) : v_(nr*nc, s) 
+    Matrix(int nr, int nc, T s) : v_(nc_index::dimension(nc_index::product(nr, nc)), s)
     {
         dim_[0] = nr;
         dim_[1] = nc;
     }
-    Matrix(Vector<T> &B, int nr, int nc) : v_(B, nr*nc)
+    Matrix(Vector<T> &B, int nr, int nc) : v_(B, nc_index::dimension(nc_index::product(nr, nc)))
     {
         dim_[0] = nr;
         dim_[1] = nc;
     }
-    Matrix(Matrix &B, int nr, int nc) : v_(B.v_, nr*nc)
+    Matrix(Matrix &B, int nr, int nc) : v_(B.v_, nc_index::dimension(nc_index::product(nr, nc)))
     {
         dim_[0] = nr;
         dim_[1] = nc;
@@ -685,9 +686,9 @@ struct ClusterLev
 struct D_mtx_lev
 {
     int nRowsD;			// number of rows of the matrx D
-    int nEntriesD;		// number of nonzero entries of the matrx D
+    NCOffset nEntriesD;		// number of nonzero entries of the matrx D
     int *jcolDmxLv;		// column number of each nonzero of the D-matrix
-    int *irowDmxLv;		// number of the first nonzero of each row of the D-matrix
+    NCOffset *irowDmxLv;		// number of the first nonzero of each row of the D-matrix
     Complex *zDmxLv;	// array for nonzeros of the D-matrix
 };
 
@@ -695,9 +696,9 @@ struct D_mtx_lev
 struct T_mtx_lev
 {
     int nRowsT;			// number of rows of the matrx T
-    int nEntriesT;		// number of nonzero entries of the matrx T
+    NCOffset nEntriesT;		// number of nonzero entries of the matrx T
     int *jcolTmxLv;		// one DOF list per cluster in compact mode, full columns otherwise
-    int *irowTmxLv;		// number of the first nonzero of each row of the T-matrix
+    NCOffset *irowTmxLv;		// number of the first nonzero of each row of the T-matrix
     Complex *zTmxLv;	// array for nonzeros of the T-matrix
     Complex *zTvcLv;    // the T-vector
 };
@@ -706,9 +707,9 @@ struct T_mtx_lev
 struct S_mtx_lev
 {
     int nRowsS;			// number of rows of the matrx S
-    int nEntriesS;		// number of nonzero entries of the matrx S
+    NCOffset nEntriesS;		// number of nonzero entries of the matrx S
     int *jcolSmxLv;		// first direction per nonempty row in compact mode, full columns otherwise
-    int *irowSmxLv;		// number of the first nonzero of each row of the S-matrix
+    NCOffset *irowSmxLv;		// number of the first nonzero of each row of the S-matrix
     Complex *zSmxLv;	// array for nonzeros of the S-matrix
 };
 

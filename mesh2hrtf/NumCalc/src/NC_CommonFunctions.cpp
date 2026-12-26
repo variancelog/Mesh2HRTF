@@ -1,3 +1,4 @@
+#include "NC_Offsets.h"
 #include "NC_ColumnLayout.h"
 // Modified for Mesh2HRTF-perf on 2026-10-12: sparse ILU and OpenMP
 // acceleration, with pressure-only HRTF postprocessing.
@@ -42,13 +43,13 @@ struct MradmThreadReport {
 static MradmThreadReport mradm_thread_report;
 
 #include <utility>
-static std::pair<int,int> mradm_balanced_rows(int rows,const int* offsets,const int* extra=nullptr){
+static std::pair<int,int> mradm_balanced_rows(int rows,const NCOffset* offsets,const NCOffset* extra=nullptr){
     const int thread=omp_get_thread_num(),threads=omp_get_num_threads();
     auto prefix=[&](int row)->long long{return static_cast<long long>(offsets[row])+(extra?static_cast<long long>(extra[row]):0LL);};
     const long long base=prefix(0),total=prefix(rows)-base;
     auto boundary=[&](int t)->int{
         if(t==0)return 0;if(t==threads)return rows;
-        const long long target=base+total*t/threads;
+        const long long target=base+nc_index::fraction(total,t,threads);
         int low=0,high=rows;
         while(low<high){const int mid=low+(high-low)/2;if(prefix(mid)<target)low=mid+1;else high=mid;}
         return low;
@@ -1284,7 +1285,8 @@ DirectCGS:
 void NC_MatrixVectorMultiplication(Vector<Complex>& zmultvect,Vector<Complex>& zresuvect, MradmMatvecWorkspace& workspace)
 {
     const auto begin=std::chrono::steady_clock::now();
-    int i,j,k,ilv;
+    int i,k,ilv;
+    NCOffset j;
     Vector<Complex> ztmp(numRowsOfCoefficientMatrix_);
     switch(methodPreconditioner_) {
     case 0:NC_IncompleteLUForBack(NCout,zmultvect,ztmp);break;
@@ -1299,7 +1301,7 @@ void NC_MatrixVectorMultiplication(Vector<Complex>& zmultvect,Vector<Complex>& z
         k=0;
         for(i=0;i<numRowsOfCoefficientMatrix_;i++) {
             zresuvect[i].set(0.0,0.0);
-            for(j=0;j<numRowsOfCoefficientMatrix_;j++)zresuvect[i]+=zcoefl[k+j]*ztmp[j];
+            for(int j=0;j<numRowsOfCoefficientMatrix_;j++)zresuvect[i]+=zcoefl[k+j]*ztmp[j];
             k+=numRowsOfCoefficientMatrix_;
         }
         break;
@@ -1360,8 +1362,8 @@ for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
                 zresuvect[i].set(0.0,0.0);
-                for(j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
-                for(j=irowsmtx[i];j<irowsmtx[i+1];j++)zresuvect[i]+=zsmtx[j]*zvc_d[jcolsmtx[j]];
+                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
+                for(NCOffset j=irowsmtx[i];j<irowsmtx[i+1];j++)zresuvect[i]+=zsmtx[j]*zvc_d[jcolsmtx[j]];
             }
 #ifdef MRADM_ENABLE_OMP
  mradm_phase.finish(); }
@@ -1389,7 +1391,7 @@ for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
                 zresuvect[i].set(0.0,0.0);
-                for(j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
+                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
             }
 #ifdef MRADM_ENABLE_OMP
  mradm_phase.finish(); }
@@ -1454,7 +1456,7 @@ for(i=0;i<dmtxlev[ilv].nRowsD;i++)
                         const int cluster = i/points;
                         const int direction = i%points;
                         const int* neighbors = clulevarry[ilv].ClastArLv[cluster].NumsFanClus;
-                        const int begin = dmtxlev[ilv].irowDmxLv[i];
+                        const NCOffset begin = dmtxlev[ilv].irowDmxLv[i];
                         const int offset = direction*clulevarry[ilv].nClustSLv;
                         for(j=begin;j<dmtxlev[ilv].irowDmxLv[i+1];j++)
                             clulevarry[ilv].zwkS[i]+=dmtxlev[ilv].zDmxLv[j]*workspace.transposed_t[offset+neighbors[j-begin]];
@@ -1478,7 +1480,7 @@ for(i=mradm_span.first;i<mradm_span.second;i++)
 for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
-                    for(j=smtxlev[ilv].irowSmxLv[i];j<smtxlev[ilv].irowSmxLv[i+1];j++)
+                    for(NCOffset j=smtxlev[ilv].irowSmxLv[i];j<smtxlev[ilv].irowSmxLv[i+1];j++)
                         zresuvect[i]+=smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[nc_columns::s_column(smtxlev[ilv].jcolSmxLv, smtxlev[ilv].irowSmxLv, i, j)];
                 }
 #ifdef MRADM_ENABLE_OMP
@@ -1524,7 +1526,7 @@ void NC_ComputeScalingVector
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 		{
 			dwk = 0.0;
-			for(j=irownea[i]; j<irownea[i+1]; j++) dwk += zcoefl[j].qnorm();
+			for(NCOffset j=irownea[i]; j<irownea[i+1]; j++) dwk += zcoefl[j].qnorm();
 			dscaling[i] = sqrt((double)(irownea[i+1] - irownea[i])/dwk);
 		}
 		break;
@@ -1537,7 +1539,8 @@ void NC_IncompleteLUDecomposition
 	ofstream& NCout
 )
 {
-	int i, j, k, kl, ku, m, j1 = 0, ml, mu, n_trues = 0, ilv;
+	int i, j, k, kl, ku, m, j1 = 0, ml, mu, ilv;
+    NCOffset n_trues = 0;
 	int nunzL, nunzU;
 	double threshfac; // threshold factor
 	double dwk, dw1;
@@ -1546,7 +1549,7 @@ void NC_IncompleteLUDecomposition
     auto mradm_ilu_stamp=std::chrono::steady_clock::now();
     auto mradm_ilu_phase=[&](const char* name){
         const auto now=std::chrono::steady_clock::now();
-        std::fprintf(stderr,"MRADM_ILU phase %s seconds %.9f rows %d selected %d\n",name,std::chrono::duration<double>(now-mradm_ilu_stamp).count(),numRowsOfCoefficientMatrix_,n_trues);
+        std::fprintf(stderr,"MRADM_ILU phase %s seconds %.9f rows %d selected %lld\n",name,std::chrono::duration<double>(now-mradm_ilu_stamp).count(),numRowsOfCoefficientMatrix_,(long long)n_trues);
         mradm_ilu_stamp=now;
     };
 
@@ -1613,14 +1616,14 @@ void NC_IncompleteLUDecomposition
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 		{
 			dw1 = 0.0;
-			for(j=irownea[i]; j<irownea[i + 1]; j++) dw1 += zcoefl[j].qnorm();
+			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++) dw1 += zcoefl[j].qnorm();
 			dwk = sqrt((double)(irownea[i + 1] - irownea[i])/dw1);
-			for(j=irownea[i]; j<irownea[i + 1]; j++)
+			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++)
 			{
 				zcoefl[j] *= dwk;
 				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i) n_trues++;
 			}
-			for(j=irowsmtx[i]; j<irowsmtx[i + 1]; j++) zsmtx[j] *= dwk;
+			for(NCOffset j=irowsmtx[i]; j<irowsmtx[i + 1]; j++) zsmtx[j] *= dwk;
 			zrhs[i] *= dwk;
 		}
 		break;
@@ -1629,9 +1632,9 @@ void NC_IncompleteLUDecomposition
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 		{
 			dw1 = 0.0;
-			for(j=irownea[i]; j<irownea[i + 1]; j++) dw1 += zcoefl[j].qnorm();
+			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++) dw1 += zcoefl[j].qnorm();
 			dwk = sqrt((double)(irownea[i + 1] - irownea[i])/dw1);
-			for(j=irownea[i]; j<irownea[i + 1]; j++)
+			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++)
 			{
 				zcoefl[j] *= dwk;
 				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i) n_trues++;
@@ -1639,7 +1642,7 @@ void NC_IncompleteLUDecomposition
 
 			for(ilv=0; ilv<numClusterLevels_; ilv++)
 			{
-				for(j=smtxlev[ilv].irowSmxLv[i]; j<smtxlev[ilv].irowSmxLv[i + 1]; j++)
+				for(NCOffset j=smtxlev[ilv].irowSmxLv[i]; j<smtxlev[ilv].irowSmxLv[i + 1]; j++)
 					smtxlev[ilv].zSmxLv[j] *= dwk;
 			}
 
@@ -1649,7 +1652,8 @@ void NC_IncompleteLUDecomposition
 	}
 
 	mradm_ilu_phase("scaling");
-	Vector<int> jcol_tru(n_trues), nrow_tru(numRowsOfCoefficientMatrix_ + 1), irow_tru(n_trues),
+    const int selected = nc_index::dimension(n_trues);  // Still int-indexed.
+	Vector<int> jcol_tru(selected), nrow_tru(numRowsOfCoefficientMatrix_ + 1), irow_tru(selected),
 		ncol_tru(numRowsOfCoefficientMatrix_ + 1);
 
 	// compute the vectors to store the column numbers and row numbers of the "TRUES"
@@ -1674,7 +1678,7 @@ void NC_IncompleteLUDecomposition
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++) // loop over rows
 		{
 			nrow_tru[i] = kl;
-			for(j=irownea[i]; j<irownea[i + 1]; j++) // loop over nonzeros of the row
+			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++) // loop over nonzeros of the row
 			{
 				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i)
 					jcol_tru[kl++] = jcolnea[j];
@@ -1745,11 +1749,11 @@ void NC_IncompleteLUDecomposition
             for(j=nU_firnu[i];j<nU_firnu[i+1];++j)zU_incom[j]=zcoefl[nU_rownu[j]*numRowsOfCoefficientMatrix_+i];
         }
     }else{
-        std::vector<int> position(numRowsOfCoefficientMatrix_,-1);
+        std::vector<NCOffset> position(numRowsOfCoefficientMatrix_,-1);
         for(i=0;i<numRowsOfCoefficientMatrix_;++i){
-            for(k=irownea[i];k<irownea[i+1];++k)if(position[jcolnea[k]]<0)position[jcolnea[k]]=k;
+            for(NCOffset k=irownea[i];k<irownea[i+1];++k)if(position[jcolnea[k]]<0)position[jcolnea[k]]=k;
             for(j=nL_firnu[i];j<nL_firnu[i+1];++j){
-                k=position[nL_colnu[j]];
+                const NCOffset k=position[nL_colnu[j]];
                 if(k<0)NC_Error_Exit_0(NCout,"Missing lower entry in sparse ILU pattern");
                 zL_incom[j]=zcoefl[k];
             }
@@ -1760,7 +1764,7 @@ void NC_IncompleteLUDecomposition
                 if(found==end||*found!=i||position[col]<0)NC_Error_Exit_0(NCout,"Missing upper entry in sparse ILU pattern");
                 zU_incom[found-nU_rownu]=zcoefl[position[col]];
             }
-            for(k=irownea[i];k<irownea[i+1];++k)position[jcolnea[k]]=-1;
+            for(NCOffset k=irownea[i];k<irownea[i+1];++k)position[jcolnea[k]]=-1;
         }
     }
 

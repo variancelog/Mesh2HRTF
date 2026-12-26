@@ -79,3 +79,17 @@ Regression builds explicitly disable contraction for both the upstream and
 candidate compilations. On arm64 with GCC 15 the unchanged versions could
 otherwise produce different last digits in CGS residuals. This option affects
 the test build only. The production Makefile still accepts user OPTIM flags.
+
+The sparse direct and single-level FMM coefficient offsets use signed
+64-bit entries. Direction-vector indices, DOFs, dense systems, auxiliary
+matrix dimensions and the selected ILU pattern remain bounded by signed
+32-bit dimensions. Count products are checked before array sizing. The
+estimator reports integer storage in 32-bit units, including both words
+of each row pointer. Existing log consumers can still multiply that count
+by four. It estimates matrix storage, not the full solver RSS.
+
+`check_multilevel.py` also runs a no-allocation arithmetic probe for
+the signed 32-bit boundary, invalid vector dimensions, large CSR offsets
+and byte overflow. Rebuild every translation unit after changing the
+row-pointer ABI. The ILU probe builds independent reference and candidate
+executables with their own headers and globals.

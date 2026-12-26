@@ -58,7 +58,7 @@ void NC_RHSvecTofMLFMM(ofstream&);
 void NC_ComputeEntriesTforFMM(ofstream&,const int&,const int&,int&,int&,double*,double**,Vector<Complex>&,Vector<Complex>&);
 void NC_ComputeEntriesNforFMM(ofstream&,const int&,const int&,Vector<int>&);
 void NC_AssembleNforFMM(ofstream&,const int&,const int&,Vector<int>&,int&);
-void NC_SearchAddressNforFMM(ofstream&,int&,int&,int&,const char&);
+void NC_SearchAddressNforFMM(ofstream&,NCOffset&,int&,int&,const char&);
 void NC_SingularIntegration(ofstream&,Vector<Complex>&,const int&,const int&,Vector<Complex>&,Matrix<double>&);
 void NC_RegularIntegration(ofstream&,Vector<Complex>&,const int&,const int&,const int&,const int&,Vector<Complex>&,Vector<double>&,Matrix<double>&);
 Complex NC_IncidentWaveRHS(ofstream&);
@@ -385,7 +385,8 @@ void NC_BuildTforSLFMM
 	ofstream& NCout
  )
 {
-    int i, j, k, nelj, irownu, ientry, iadrek, ndofi, inod0 = 0, idfs, ncldofi, jdifdar;
+    NCOffset ientry, iadrek;
+    int i, j, k, nelj, irownu, ndofi, inod0 = 0, idfs, ncldofi, jdifdar;
     double *cencli;
     int ifvcj, nfmgp;
     
@@ -405,10 +406,11 @@ void NC_BuildTforSLFMM
     zt_mtx = ztmtx;
     
     // initialize the T-matrix
-    for(i=0; i<irowtmtx[numIntegrationPointsUnitSphere_*numOriginalReflectedClusters_]; i++) zt_mtx[i].set(0.0, 0.0);
+    for(NCOffset i=0; i<irowtmtx[numIntegrationPointsUnitSphere_*numOriginalReflectedClusters_]; i++) zt_mtx[i].set(0.0, 0.0);
     
     // loop over the clusters
-    irownu = ientry = 0;
+    irownu = 0;
+    ientry = 0;
     for(i=0; i<numOriginalReflectedClusters_; i++)
     {
         // cluster parameters
@@ -482,7 +484,7 @@ void NC_BuildTforSLFMM
             
             for(k=0; k<numIntegrationPointsUnitSphere_; k++)
             {
-                iadrek = ientry + k*ncldofi + jdifdar;
+                iadrek = ientry + NCOffset(k)*ncldofi + jdifdar;
                 
                 zt_mtx[iadrek] = TMele[k]*dfa_cl;
                 if(idfs == 2)  zt_mtx[++iadrek] = TVele[k]*dfa_cl;
@@ -491,7 +493,7 @@ void NC_BuildTforSLFMM
             }
         } // end of loop J
         irownu += numIntegrationPointsUnitSphere_;
-        ientry += numIntegrationPointsUnitSphere_*ncldofi;
+        ientry += NCOffset(numIntegrationPointsUnitSphere_)*ncldofi;
     } // end of loop I
 }
 
@@ -502,7 +504,8 @@ void NC_BuildDforSLFMM
 	ofstream& NCout
 )
 {
-	int i, j, jcl, k, jgp, identry, ikjadre;
+	int i, j, jcl, k, jgp;
+    NCOffset identry, ikjadre;
 	double dij, dkij, scprd;
 	Complex zmun, zi;
 	Vector<Complex> zH1m(numExpansionTerms_), zdiat(numIntegrationPointsUnitSphere_);
@@ -550,11 +553,11 @@ void NC_BuildDforSLFMM
 			// store the nonzeros into the D-matrix
 			for(k=0; k<numIntegrationPointsUnitSphere_; k++)
 			{
-				ikjadre = identry + k*ClustArray[i].NumFarClus + j;
+				ikjadre = identry + NCOffset(k)*ClustArray[i].NumFarClus + j;
 				zwork_d[ikjadre] = zdiat[k];
 			}
 		} // end of loop J
-		identry += numIntegrationPointsUnitSphere_*ClustArray[i].NumFarClus;
+		identry += NCOffset(numIntegrationPointsUnitSphere_)*ClustArray[i].NumFarClus;
 	} // end of loop I
 }
 
@@ -564,7 +567,8 @@ void NC_BuildSforSLFMM
 	ofstream& NCout
 )
 {
-	int icl, iel, nel, i, jip, iterm0;
+	NCOffset iterm0;
+    int icl, iel, nel, i, jip;
 	double scpr_dv, d0, wavruim = waveNumbers_*harmonicTimeFactor_;
 	Complex z0;
 	Vector<double> dcenel(NDIM);
@@ -627,7 +631,7 @@ void NC_BuildNforSLFMM
  )
 {
 
-    for(int zero=0;zero<irownea[numRowsOfCoefficientMatrix_];++zero)zcoefl[zero].set(0.0,0.0);
+    for(NCOffset zero=0;zero<irownea[numRowsOfCoefficientMatrix_];++zero)zcoefl[zero].set(0.0,0.0);
 #pragma omp parallel if(omp_get_max_threads()>1)
     {
 
@@ -728,11 +732,12 @@ void NC_BuildTforMLFMM
         ElCluster* clustArraLn = clulevarry[nlv].ClastArLv;
         Complex* zTvcLn = tmtxlev[nlv].zTvcLv;
         Complex* zTmxLn = tmtxlev[nlv].zTmxLv;
-        int* irowTmxLn = tmtxlev[nlv].irowTmxLv;
+        const NCOffset* irowTmxLn = tmtxlev[nlv].irowTmxLv;
         int bad_address = -1;
 #pragma omp parallel if(omp_get_max_threads()>1)
         {
-            int j, k, nelj, iadrek, ndofi, inod0, idfs, ncldofi, jdifdar;
+            NCOffset iadrek;
+            int j, k, nelj, ndofi, inod0, idfs, ncldofi, jdifdar;
             int ifvcj, nfmgp, nrf_cl, rfa_cl;
             double* cencli;
             double dfa_cl;
@@ -743,10 +748,10 @@ void NC_BuildTforMLFMM
             for(int i=0; i<nClustL; ++i)
             {
                 const int irownu = i*nPoSphe;
-                const int ientry = irowTmxLn[irownu];
+                const NCOffset ientry = irowTmxLn[irownu];
                 if(boolComputeTVector_)
                     for(k=0; k<nPoSphe; ++k) zTvcLn[irownu+k].set(0.0, 0.0);
-                for(k=ientry; k<irowTmxLn[irownu+nPoSphe]; ++k) zTmxLn[k].set(0.0, 0.0);
+                for(NCOffset k=ientry; k<irowTmxLn[irownu+nPoSphe]; ++k) zTmxLn[k].set(0.0, 0.0);
             inod0 = 0;
             iadrek = ientry - 1;
             // cluster parameters
@@ -821,7 +826,7 @@ void NC_BuildTforMLFMM
                 
                 for(k=0; k<nPoSphe; k++)
                 {
-                    iadrek = ientry + k*ncldofi + jdifdar;
+                    iadrek = ientry + NCOffset(k)*ncldofi + jdifdar;
                     
                     zTmxLn[iadrek] = TMele[k]*dfa_cl;
                     if(idfs == 2)  zTmxLn[++iadrek] = TVele[k]*dfa_cl;
@@ -856,15 +861,16 @@ void NC_BuildDforMLFMM
         const int points = clulevarry[nlv].nPoinSpheLv;
         for(int i=0; i<clulevarry[nlv].nClustOLv; ++i)
         {
-            const int begin = dmtxlev[nlv].irowDmxLv[i*points];
-            const int end = dmtxlev[nlv].irowDmxLv[(i+1)*points];
+            const NCOffset begin = dmtxlev[nlv].irowDmxLv[i*points];
+            const NCOffset end = dmtxlev[nlv].irowDmxLv[(i+1)*points];
             if(static_cast<long long>(end)-begin !=
                static_cast<long long>(points)*clulevarry[nlv].ClastArLv[i].NumFanClus)
                 NC_Error_Exit_0(NCout, "Invalid cluster block in D matrix CSR layout");
         }
 #pragma omp parallel if(omp_get_max_threads()>1)
         {
-            int j, jcl, k, jgp, ikjadre;
+            int j, jcl, k, jgp;
+            NCOffset ikjadre;
             double dij, dkij, scprd;
             Complex zmun, zi;
             Vector<Complex> zH1m(clulevarry[0].nExpaTermLv), zdiat(clulevarry[0].nPoinSpheLv);
@@ -872,7 +878,7 @@ void NC_BuildDforMLFMM
             int expalength = clulevarry[0].nExpaTermLv;
 #pragma omp for schedule(dynamic,1)
             for(int i=0; i<clulevarry[nlv].nClustOLv; i++) {
-                const int identry = dmtxlev[nlv].irowDmxLv[i*points];
+                const NCOffset identry = dmtxlev[nlv].irowDmxLv[i*points];
 	  // compute and store the nonzeros corresponding to the current cluster
 	  for(j=0; j<clulevarry[nlv].ClastArLv[i].NumFanClus; j++) {
 	    jcl = clulevarry[nlv].ClastArLv[i].NumsFanClus[j];
@@ -919,7 +925,7 @@ void NC_BuildDforMLFMM
                 // store the nonzeros into the D-matrix
                 for(k=0; k<clulevarry[nlv].nPoinSpheLv; k++)
                 {
-                    ikjadre = identry + k*clulevarry[nlv].ClastArLv[i].NumFanClus + j;
+                    ikjadre = identry + NCOffset(k)*clulevarry[nlv].ClastArLv[i].NumFanClus + j;
                     zwork_d[ikjadre] = zdiat[k];
                 }
             } // end of loop J
@@ -934,7 +940,8 @@ void NC_BuildSforMLFMM
 	ofstream& NCout
 )
 {
-	int icl, iel, nel, i, jip, iterm0, nlv;
+	NCOffset iterm0;
+    int icl, iel, nel, i, jip, nlv;
 	double scpr_dv, d0, wavruim = waveNumbers_*harmonicTimeFactor_;
 	Complex z0;
 	Vector<double> dcenel(NDIM);
@@ -945,7 +952,7 @@ void NC_BuildSforMLFMM
 	int nPoSphe;
 	ElCluster *clustArraLn;
 	Complex *zSmxLn;
-	int *irowSmxLn;
+	const NCOffset *irowSmxLn;
 	double **uvshln;
 	double *wshln;
 
@@ -1012,7 +1019,7 @@ void NC_BuildNforMLFMM
  )
 {
 
-    for(int zero=0;zero<irownea[numRowsOfCoefficientMatrix_];++zero)zcoefl[zero].set(0.0,0.0);
+    for(NCOffset zero=0;zero<irownea[numRowsOfCoefficientMatrix_];++zero)zcoefl[zero].set(0.0,0.0);
 #pragma omp parallel if(omp_get_max_threads()>1)
     {
 
@@ -1112,14 +1119,14 @@ void NC_RHSvecTofSLFMM
 	for(i=0; i<dmtxlev[0].nRowsD; i++)
 	{
 		zvc_d[i].set(0.0, 0.0);
-		for(j=dmtxlev[0].irowDmxLv[i]; j<dmtxlev[0].irowDmxLv[i + 1]; j++)
+		for(NCOffset j=dmtxlev[0].irowDmxLv[i]; j<dmtxlev[0].irowDmxLv[i + 1]; j++)
 			zvc_d[i] += dmtxlev[0].zDmxLv[j]*ztvct[dmtxlev[0].jcolDmxLv[j]];
 	}
 
 	// ZRHS += S*D*T_vect
 	for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 	{	
-		for(j=irowsmtx[i]; j<irowsmtx[i + 1]; j++)
+		for(NCOffset j=irowsmtx[i]; j<irowsmtx[i + 1]; j++)
 				zrhs[i] += zsmtx[j]*zvc_d[jcolsmtx[j]];
 	}
 }
@@ -1139,14 +1146,14 @@ void NC_RHSvecTofMLFMM
 		for(i=0; i<dmtxlev[ilv].nRowsD; i++)
 		{
 			clulevarry[ilv].zwkS[i].set(0.0, 0.0);
-			for(j=dmtxlev[ilv].irowDmxLv[i]; j<dmtxlev[ilv].irowDmxLv[i+1]; j++)
+			for(NCOffset j=dmtxlev[ilv].irowDmxLv[i]; j<dmtxlev[ilv].irowDmxLv[i+1]; j++)
 				clulevarry[ilv].zwkS[i] += 
 				dmtxlev[ilv].zDmxLv[j]*tmtxlev[ilv].zTvcLv[dmtxlev[ilv].jcolDmxLv[j]];
 		}
 
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 		{	
-			for(j=smtxlev[ilv].irowSmxLv[i]; j<smtxlev[ilv].irowSmxLv[i+1]; j++) 
+			for(NCOffset j=smtxlev[ilv].irowSmxLv[i]; j<smtxlev[ilv].irowSmxLv[i+1]; j++)
 				zrhs[i] += smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[nc_columns::s_column(smtxlev[ilv].jcolSmxLv, smtxlev[ilv].irowSmxLv, i, j)];
 		}
 	} // end of loop ILV
@@ -1291,15 +1298,16 @@ void NC_ComputeEntriesNforFMM
     Vector<bool> rfdi_cl(NDIM);
     
     // compute of the free terms of the coefficient matrix
-    NC_SearchAddressNforFMM(NCout, j1, Souradr3[0], Souradr3[0], 'o');
+    NCOffset diagonal;
+    NC_SearchAddressNforFMM(NCout, diagonal, Souradr3[0], Souradr3[0], 'o');
     switch(Ibvi03)
     {
         case 0:
 	  /* that is slightly unnecessary if Admia3 is zero */
-            zcoefl[j1] += (Admia3*zBta3 - Gama3)*0.5;
+            zcoefl[diagonal] += (Admia3*zBta3 - Gama3)*0.5;
             break;
         case 1:
-            zcoefl[j1] -= zBta3*(0.5*Tao_);
+            zcoefl[diagonal] -= zBta3*(0.5*Tao_);
             break;
         default:
             NC_Error_Exit_2(NCout, "Ibvi03 must be equal to 0 or 1!", "Ibvi03 = ", Ibvi03,
@@ -1390,7 +1398,8 @@ void NC_AssembleNforFMM
 )
 {
     Complex zsum0, zsum1;
-    int iadr, kdadr;
+    NCOffset iadr;
+    int kdadr;
     
     kdadr = jadre_cl;
     
@@ -1418,7 +1427,7 @@ void NC_AssembleNforFMM
 void NC_SearchAddressNforFMM
 (
 	ofstream& NCout,
-	int& iadr,         //O: address
+	NCOffset& iadr,    //O: address
 	int& nrow,         //I: row number
 	int& ncol,         //I: column number
 	const char& c	   //I: error output identifier
@@ -1430,7 +1439,7 @@ void NC_SearchAddressNforFMM
     strout += c;
     
     iadr = -1;
-    for(i=irownea[nrow]; i<irownea[nrow + 1]; i++) if(jcolnea[i] == ncol)
+    for(NCOffset i=irownea[nrow]; i<irownea[nrow + 1]; i++) if(jcolnea[i] == ncol)
     {
         iadr = i;
         break;

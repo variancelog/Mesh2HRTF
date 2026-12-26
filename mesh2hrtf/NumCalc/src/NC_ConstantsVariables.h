@@ -1,3 +1,5 @@
+#include "NC_Offsets.h"
+extern NCOffset numNonZeroEntries_;
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_ConstantsVariables.h                                   *
@@ -121,7 +123,6 @@ extern int methodBEM_,                      // input value for mehod to be used
 // = 1: Single level FMBEM (SLFMBEM)
 // = 4: Direct MLFMBEM without interpolation/filtering procedures
 //      (by storing all coef. matrices on all levels)
-  numNonZeroEntries_,              // number of nonzero entries of the near field matrix
   numClusterLevels_,               // number of cluster levels
   nlevtop_,                        // = numClusterLevels_ - 1;
   maxRowNumberD_,                  // maximum row number of the D-matrix in each level

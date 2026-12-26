@@ -58,20 +58,20 @@ def export_reference(destination):
 
 def check_ilu(reference, candidate, folder, cxx):
     folder.mkdir()
-    src = reference / "src"
-    renamed = folder / "main_renamed.o"
-    flags = ["-std=c++11", "-O2", "-DNDEBUG", "-ffp-contract=off", "-fopenmp", "-I", str(src)]
-    run([cxx, *flags, "-Dmain=numcalc_original_main", "-c",
-         str(src / "NC_Main.cpp"), "-o", str(renamed)],
-        folder, folder / "build-main.log")
-    shared = [str(p) for p in sorted(src.glob("*.o"))
-              if p.name not in ("NC_Main.o", "NC_CommonFunctions.o")]
     binaries = {}
-    for name, common in (("reference", src / "NC_CommonFunctions.o"),
-                         ("candidate", candidate / "src/NC_CommonFunctions.o")):
+    # Build the probe with the matching globals, row-pointer width and
+    # headers of each implementation. Never link across their ABIs.
+    for name, build_dir in (("reference", reference), ("candidate", candidate)):
+        src = build_dir / "src"
+        renamed = folder / (name + "-main.o")
+        flags = ["-std=c++11", "-O2", "-DNDEBUG", "-ffp-contract=off", "-fopenmp", "-I", str(src)]
+        run([cxx, *flags, "-Dmain=numcalc_original_main", "-c",
+             str(src / "NC_Main.cpp"), "-o", str(renamed)],
+            folder, folder / (name + "-main.log"))
+        objects = [str(p) for p in sorted(src.glob("*.o")) if p.name != "NC_Main.o"]
         binary = folder / name
         run([cxx, *flags, str(Path(__file__).with_name("ilu_probe.cpp")),
-             *shared, str(renamed), str(common), "-o", str(binary)],
+             *objects, str(renamed), "-o", str(binary)],
             folder, folder / ("build-" + name + ".log"))
         binaries[name] = binary
 

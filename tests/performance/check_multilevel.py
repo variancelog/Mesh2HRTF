@@ -55,6 +55,11 @@ def main():
     work = args.work_dir.resolve()
     work.mkdir(parents=True)
     binaries = []
+    offsets = work / "offsets"
+    subprocess.run([args.cxx, "-std=c++11", "-O2", "-I", str(SOURCE),
+                    str(Path(__file__).with_name("offsets_probe.cpp")), "-o", str(offsets)],
+                   check=True)
+    subprocess.run([str(offsets)], check=True)
     for mode, compact in (("csr", 0), ("compact", 1)):
         flag = f"-DNUMCALC_COMPACT_TS={compact}"
         probe = work / ("probe-" + mode)

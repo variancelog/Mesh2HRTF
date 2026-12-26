@@ -76,7 +76,8 @@ isInternalProblem_;
 double speedOfSound_, densityOfMedium_, harmonicTimeFactor_ = 1.0, waveNumbers_, waveLength_, averageElementArea_, frequency_,
 omega1_, rpfact_, Tao_, delta_, epsilon_, ClusEdgL0_;
 int numNodesOfBoundaryMesh_, numNodesOfEvaluationMesh_, numElementsOfBoundaryMesh_, numElementsOfEvaluationMesh_, numRowsOfCoefficientMatrix_, numComponentsOfCoefficientMatrix_, numReflectionsOfElements_, numCurvesFrequency_;
-int methodBEM_ = 0, numNonZeroEntries_ = 0, numClusterLevels_, nlevtop_,
+NCOffset numNonZeroEntries_ = 0;
+int methodBEM_ = 0, numClusterLevels_, nlevtop_,
 maxRowNumberD_, numOriginalClusters_, numOriginalReflectedClusters_, numInternalPointsClusters_, methodPreconditioner_, scanningDegreeLU_, methodSolver_;
 /*
   set the max number of iterations
@@ -117,14 +118,17 @@ int **ibvcurv, *nucurv, *npcurv;
 double **frqcurv, **faccurv;
 ElCluster *clustarry;
 IpCluster *ipcluarry;
-int *jcolnea, *irownea;
-int *jcoltmtx, *irowtmtx;
+int *jcolnea;
+NCOffset *irownea;
+int *jcoltmtx;
+NCOffset *irowtmtx;
 Complex *ztmtx;
 Complex *ztvct;
 D_mtx_lev *dmtxlev;
 T_mtx_lev *tmtxlev;
 S_mtx_lev *smtxlev;
-int *jcolsmtx, *irowsmtx;
+int *jcolsmtx;
+NCOffset *irowsmtx;
 Complex *zsmtx;
 double **uvcsphe;
 double *weisphe;
@@ -530,9 +534,10 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
     if( estimate_ram ) {
       // do not reserve too much space. Just try to figure out
       // how much RAM is needed
-      uint nint = 0;
-      uint ncmplx = 0;
-      int i,j,nnonzers;
+      NCOffset nint = 0;
+      NCOffset ncmplx = 0;
+      int i,j;
+      NCOffset nnonzers;
       Vector<bool> bneacluo(numOriginalClusters_);
       Vector<int> nclufar(numOriginalClusters_);
       int neli, nelij, nori_clu, nlv;
@@ -544,7 +549,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	cout << "TBEM: \n";
 	cout << "Number of entries right hand side: " << ncmplx << "\n";
 	cout << "Number of Matrix entries: " << ncmplx * ncmplx << "\n";
-	ncmplx += numRowsOfCoefficientMatrix_ * numRowsOfCoefficientMatrix_; // for the matrix
+	ncmplx = nc_index::add(ncmplx, NCOffset(numRowsOfCoefficientMatrix_) * numRowsOfCoefficientMatrix_); // for the matrix
 	break;
       case 1: //SLFMM
 	/* **********************************************
@@ -552,7 +557,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	   the quadrature nodes on the unit sphere,
 	   3 coordinates + 1 weight = 4, but dble instead of complex /2 = 2
 	   ********************************************** */
-	ncmplx += numIntegrationPointsUnitSphere_ * 2;
+	ncmplx = nc_index::add(ncmplx, NCOffset(numIntegrationPointsUnitSphere_) * 2);
 	/* ************************************************
 	  the Nearfield matrix
 	  ************************************************* */
@@ -569,13 +574,13 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  for(j=0; j<numOriginalClusters_; j++)
 	    if(bneacluo[j])
 	      nelij += ClustArray[j].NumOfDOFs;
-	  nnonzers += neli*nelij;
+	  nnonzers += NCOffset(neli)*nelij;
 	}
 
 	cout << "SLFMM:\n";
 	cout << "Nearfield: " << nnonzers << "\n";
-	nint += (uint)nnonzers + (uint)numRowsOfCoefficientMatrix_ + 1;
-	ncmplx += (uint)nnonzers;
+	nint = nc_index::add(nint, nc_index::csr(nnonzers, numRowsOfCoefficientMatrix_));
+	ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	/* ******************************************************
 	  the T matrix,
@@ -587,10 +592,10 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	nnonzers = 0;
 	for(i=0; i<numOriginalReflectedClusters_; i++)
 	  nnonzers += clustarry[i].NumOfDOFs;
-	nnonzers *= numIntegrationPointsUnitSphere_;
+	nnonzers = nc_index::product(nnonzers, numIntegrationPointsUnitSphere_);
 
-	ncmplx += (uint)nnonzers;
-	nint += (uint)nnonzers + (uint)numIntegrationPointsUnitSphere_*numOriginalReflectedClusters_ + 1;
+	ncmplx = nc_index::add(ncmplx, nnonzers);
+	nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(numIntegrationPointsUnitSphere_)*numOriginalReflectedClusters_));
 
 	cout << "T Matrix: " << nnonzers << "\n";
 
@@ -602,18 +607,18 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  {
 	    nnonzers += clustarry[i].NumFarClus;
 	  }
-	nnonzers *= numIntegrationPointsUnitSphere_;
-	nint += (uint)nnonzers + (uint)numOriginalClusters_*numIntegrationPointsUnitSphere_;
-	ncmplx += (uint)nnonzers;
+	nnonzers = nc_index::product(nnonzers, numIntegrationPointsUnitSphere_);
+	nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(numOriginalClusters_)*numIntegrationPointsUnitSphere_));
+	ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	cout << "D Matrix: " << nnonzers << "\n";
 	/* **************************************************
 	   The S Matrix
 	   some estimate shortcut: all rows are assumed to have entries
 	   ************************************************** */
-	nnonzers = numRowsOfCoefficientMatrix_ * numIntegrationPointsUnitSphere_;
-	nint += (uint)nnonzers + (uint)numRowsOfCoefficientMatrix_ + 1;
-	ncmplx += (uint)nnonzers;
+	nnonzers = NCOffset(numRowsOfCoefficientMatrix_) * numIntegrationPointsUnitSphere_;
+	nint = nc_index::add(nint, nc_index::csr(nnonzers, numRowsOfCoefficientMatrix_));
+	ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	cout << "S Matrix: " << nnonzers << "\n";
 	break;
@@ -623,7 +628,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	   the quadrature nodes on the unit sphere,
 	   3 coordinates + 1 weight = 4, but dble instead of complex /2 = 2
 	   ********************************************** */
-	ncmplx += numIntegrationPointsUnitSphere_ * 2;
+	ncmplx = nc_index::add(ncmplx, NCOffset(numIntegrationPointsUnitSphere_) * 2);
 	/* ************************************************
 	   the Nearfield matrix
 	   ************************************************* */
@@ -640,11 +645,11 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  for(j=0; j<numOriginalClusters_; j++)
 	    if(bneacluo[j])
 	      nelij += ClustArray[j].NumOfDOFs;
-	  nnonzers += neli*nelij;
+	  nnonzers += NCOffset(neli)*nelij;
 	}
 
-	nint += (uint)nnonzers + (uint)numRowsOfCoefficientMatrix_ + 1;
-	ncmplx += (uint)nnonzers;
+	nint = nc_index::add(nint, nc_index::csr(nnonzers, numRowsOfCoefficientMatrix_));
+	ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	cout << "MLFMM: \n";
 	cout << "Nearfield " << nnonzers << "\n";
@@ -658,12 +663,12 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  for(i=0; i<clulevarry[nlv].nClustSLv; i++)
 	    nnonzers += clulevarry[nlv].ClastArLv[i].NumOfDOFs;
 	  const auto t_columns = nnonzers;
-          nnonzers *= clulevarry[nlv].nPoinSpheLv;
+          nnonzers = nc_index::product(nnonzers, clulevarry[nlv].nPoinSpheLv);
 
 	  cout << "Tmatrix level " << nlv << ": " << nnonzers << "\n";
 
-	  nint += (uint)(nc_columns::compact ? t_columns : nnonzers) + (uint)clulevarry[nlv].nClustSLv*clulevarry[nlv].nPoinSpheLv + 1;
-	  ncmplx += (uint)nnonzers;
+	  nint = nc_index::add(nint, nc_index::csr((nc_columns::compact ? t_columns : nnonzers), NCOffset(clulevarry[nlv].nClustSLv)*clulevarry[nlv].nPoinSpheLv));
+	  ncmplx = nc_index::add(ncmplx, nnonzers);
 	}
 
 	/* **************************************************
@@ -700,11 +705,11 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  } // end of ELSE
 
 	  for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-	    nnonzers += nclufar[i] * clulevarry[nlv].nPoinSpheLv;
+	    nnonzers += NCOffset(nclufar[i]) * clulevarry[nlv].nPoinSpheLv;
 	  // nnonzers *= clulevarry[nlv].nPoinSpheLv;
 
-	  nint += (uint)nnonzers + (uint)clulevarry[nlv].nClustOLv*clulevarry[nlv].nPoinSpheLv + 1;
-	  ncmplx += (uint)nnonzers;
+	  nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(clulevarry[nlv].nClustOLv)*clulevarry[nlv].nPoinSpheLv));
+	  ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	  cout << "D Matrix level " << nlv << ": " << nnonzers << "\n";
 	} // loop over levels
@@ -712,10 +717,10 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	   The S Matrix
 	   ************************************************ */
 	for(nlv=0; nlv<numClusterLevels_; nlv++) {
-	  nnonzers = numRowsOfCoefficientMatrix_ * clulevarry[nlv].nPoinSpheLv;
+	  nnonzers = NCOffset(numRowsOfCoefficientMatrix_) * clulevarry[nlv].nPoinSpheLv;
 
-	  nint += (uint)(nc_columns::compact ? numRowsOfCoefficientMatrix_ : nnonzers) + (uint)numRowsOfCoefficientMatrix_ + 1;
-	  ncmplx += (uint)nnonzers;
+	  nint = nc_index::add(nint, nc_index::csr((nc_columns::compact ? numRowsOfCoefficientMatrix_ : nnonzers), numRowsOfCoefficientMatrix_));
+	  ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	  cout << "S Matrix level " << nlv << ": " << nnonzers << "\n";
 	}
@@ -723,19 +728,12 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
       } // the FMM switch
       cout << "Total Nr. of Integers: " << nint << "\n";
       cout << "Total Nr. of Cmplxdble: " << ncmplx << "\n";
-      /*      if( nint < 0 || ncmplx < 0 ) {
-	// Oh boy, you really run into troubles now, you broke the integer
-	// boundary
-	cout << "Warning: This estimation is really just a rough lower limit, because of too many entries.\n";
-	cout << "RAM Estimation: " << 2.2 * (double)sizeof(int) + 2.2 * (double)sizeof(Complex) << " GByte\n";
-
-	NCestim << currentFrequency_ << " " << frequency_ << " ";
-	NCestim << (double)(2.2 * sizeof(int) + 2.2 * sizeof(Complex)) << "\n";
-	}*/
-
-	cout << "RAM Estimation: " << (double)(nint * sizeof(int) + ncmplx * sizeof(Complex))/1000.0/1000.0/1000.0 << " GByte\n";
-	NCestim << currentFrequency_ + 1 << " " << frequency_ << " ";
-	NCestim << (double)(nint * sizeof(int) + ncmplx * sizeof(Complex))/1000.0/1000.0/1000.0 << "\n";
+      // Integer units include two 32-bit words per 64-bit row offset.
+      const NCOffset bytes = nc_index::add(nc_index::product(nint, sizeof(int)),
+                                            nc_index::product(ncmplx, sizeof(Complex)));
+      const double gb = static_cast<double>(bytes) / 1.e9;
+      cout << "RAM Estimation: " << gb << " GByte\\n";
+      NCestim << currentFrequency_ + 1 << " " << frequency_ << " " << gb << "\\n";
 
       continue; // end the freq loop
     }
@@ -779,7 +777,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 
 	// generate and initialize the near field matrix
 	zcoefl = new Complex[irownea[numRowsOfCoefficientMatrix_]];
-	for(i=0; i<irownea[numRowsOfCoefficientMatrix_]; i++) zcoefl[i].set(0.0, 0.0);
+	for(NCOffset i=0; i<irownea[numRowsOfCoefficientMatrix_]; i++) zcoefl[i].set(0.0, 0.0);
 
 	// generate the "T-matrix" ([T])
 	ztmtx = new Complex[irowtmtx[numOriginalReflectedClusters_*numIntegrationPointsUnitSphere_]];
@@ -797,7 +795,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 
 	// create and initialize the near field matrix
 	zcoefl = new Complex[irownea[numRowsOfCoefficientMatrix_]];
-	for(i=0; i<irownea[numRowsOfCoefficientMatrix_]; i++) zcoefl[i].set(0.0, 0.0);
+	for(NCOffset i=0; i<irownea[numRowsOfCoefficientMatrix_]; i++) zcoefl[i].set(0.0, 0.0);
 
 	// loop over levels
 	for(j=0; j<numClusterLevels_; j++)

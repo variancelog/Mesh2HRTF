@@ -1,3 +1,4 @@
+#include "NC_Offsets.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Arrays.h                                               *
@@ -99,19 +100,19 @@ extern double **frqcurv,  // frequencies corresponding to each point of each cur
 
 extern ElCluster *clustarry; // array of clusters of boundary elements
 extern IpCluster *ipcluarry; // array of clusters of internal points
-extern int *jcolnea,      // column number of each nonzero of the near field matrix
-           *irownea;      // number of the first nonzero of each row of the near field 
+extern int *jcolnea;      // column number of each nonzero of the near field matrix
+extern NCOffset *irownea;      // number of the first nonzero of each row of the near field
                           // matrix
-extern int *jcoltmtx,     // column number of each nonzero of the T-matrix
-           *irowtmtx;     // number of the first nonzero of each row of the T-matrix
+extern int *jcoltmtx;     // column number of each nonzero of the T-matrix
+extern NCOffset *irowtmtx;     // number of the first nonzero of each row of the T-matrix
 extern Complex *ztmtx;    // array for nonzeros of the T-matrix
 extern Complex *ztvct;    // T-vector to store the far field transform of the contributions
                           // of velocity boundary conditions to the right hand side
 extern D_mtx_lev *dmtxlev; // D-matrix at each level
 extern T_mtx_lev *tmtxlev; // D-matrix at each level
 extern S_mtx_lev *smtxlev; // D-matrix at each level
-extern int *jcolsmtx,     // column number of each nonzero of the S-matrix
-           *irowsmtx;     // number of the first nonzero of each row of the S-matrix
+extern int *jcolsmtx;     // column number of each nonzero of the S-matrix
+extern NCOffset *irowsmtx;     // number of the first nonzero of each row of the S-matrix
 extern Complex *zsmtx;    // array for nonzeros of the S-matrix
 extern double **uvcsphe;  // untit vectors at the integarl points of the unit sphere
 extern double *weisphe;   // weight of each integarl points of the unit sphere

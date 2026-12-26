@@ -1,3 +1,5 @@
+#include <vector>
+#include <algorithm>
 #include "NC_ColumnLayout.h"
 /*===========================================================================*\
  *                                                                            *
@@ -185,7 +187,8 @@ Labsettradibem:
     }
 
     // number of components of the coefficient matrix for the traditional BEM
-    numComponentsOfCoefficientMatrix_ = numRowsOfCoefficientMatrix_*numRowsOfCoefficientMatrix_;
+    numComponentsOfCoefficientMatrix_ = (methodFMM_ || estimate_ram) ? 0 :
+        nc_index::dimension(nc_index::product(numRowsOfCoefficientMatrix_, numRowsOfCoefficientMatrix_));
     
     // compute the near field coefficient matrix and
     // generate the clusters of internal points
@@ -1480,22 +1483,26 @@ void NC_AllocateSDTmtxsSLFMM
  )
 {
     int i, j, k;
-    int nnonzerdmtx, nnonzertmtx, nnonzersmtx;
-    int inoze, nnoze, k1, idfs;
-    int nnze, irowd, nrowdmtx;
-    int ij, kcol, itr;
+    NCOffset nnonzerdmtx, nnonzertmtx, nnonzersmtx;
+    int inoze, k1, idfs;
+    NCOffset nnoze;
+    int irowd, nrowdmtx;
+    NCOffset nnze;
+    int ij, kcol;
+    NCOffset itr;
 
     // generate the T-matrix
     nnonzertmtx = 0; // number of the nonzeros
     for(i=0; i<numOriginalReflectedClusters_; i++) nnonzertmtx += clustarry[i].NumOfDOFs;
-    nnonzertmtx *= numIntegrationPointsUnitSphere_;
+    nnonzertmtx = nc_index::entries(nc_index::product(nnonzertmtx, numIntegrationPointsUnitSphere_));
 
     // compute the address arrays (for storing the column numbers of the nonzeros
     // and the global address of the first nonzero in every row)
     jcoltmtx = new int[nnonzertmtx];
-    irowtmtx = new int[numIntegrationPointsUnitSphere_*numOriginalReflectedClusters_ + 1];
+    irowtmtx = new NCOffset[nc_index::dimension(nc_index::product(numIntegrationPointsUnitSphere_, numOriginalReflectedClusters_)) + 1];
 
-    inoze = nnoze = 0;
+    inoze = 0;
+    nnoze = 0;
     for(i=0; i<numOriginalReflectedClusters_; i++)
     {
         idfs = clustarry[i].NDOFsPeEl;
@@ -1514,19 +1521,20 @@ void NC_AllocateSDTmtxsSLFMM
     // end of generate the T-matrix
 
     // generate the D-matrix
-    maxRowNumberD_ = nrowdmtx = numOriginalClusters_*numIntegrationPointsUnitSphere_; // number of rows
+    maxRowNumberD_ = nrowdmtx = nc_index::dimension(nc_index::product(numOriginalClusters_, numIntegrationPointsUnitSphere_)); // number of rows
     nnonzerdmtx = 0; // number of nonzeros
     for(i=0; i<numOriginalClusters_; i++)
     {
         nnonzerdmtx += clustarry[i].NumFarClus;
     }
-    nnonzerdmtx *= numIntegrationPointsUnitSphere_;
+    nnonzerdmtx = nc_index::entries(nc_index::product(nnonzerdmtx, numIntegrationPointsUnitSphere_));
 
     // compute the address arrays
     dmtxlev[0].jcolDmxLv = new int[nnonzerdmtx];
-    dmtxlev[0].irowDmxLv = new int[nrowdmtx + 1];
+    dmtxlev[0].irowDmxLv = new NCOffset[nrowdmtx + 1];
 
-    irowd = nnze = 0;
+    irowd = 0;
+    nnze = 0;
     for(i=0; i<numOriginalClusters_; i++)
     {
         for(k=0; k<numIntegrationPointsUnitSphere_; k++)
@@ -1561,8 +1569,8 @@ void NC_AllocateSDTmtxsSLFMM
     for(i=0; i<numRowsOfCoefficientMatrix_; i++) if(nuclusrow[i] >= 0) nnonzersmtx += numIntegrationPointsUnitSphere_;
 
     // compute the address arrays
-    jcolsmtx = new int[nnonzersmtx];
-    irowsmtx = new int[numRowsOfCoefficientMatrix_ + 1];
+    jcolsmtx = new int[nc_index::entries(nnonzersmtx)];
+    irowsmtx = new NCOffset[nc_index::dimension(numRowsOfCoefficientMatrix_) + 1];
 
     // compute the address arrays
     itr = 0;
@@ -1579,7 +1587,7 @@ void NC_AllocateSDTmtxsSLFMM
     // end of generate the S-matrix
 
     // write the results into the output file
-    int sum_nonzero = irownea[numRowsOfCoefficientMatrix_] + irowsmtx[numRowsOfCoefficientMatrix_] +
+    NCOffset sum_nonzero = irownea[numRowsOfCoefficientMatrix_] + irowsmtx[numRowsOfCoefficientMatrix_] +
     dmtxlev[0].nEntriesD + irowtmtx[numOriginalReflectedClusters_*numIntegrationPointsUnitSphere_];
 
     NCout << endl;
@@ -1611,7 +1619,8 @@ void NC_AllocateSDTmtxsMLFMM
 	NC_AllocateSmtxMLFMM(NCout);
 
 	// output the results
-    int i, sum_d = 0, sum_t = 0, sum_s = 0;
+    int i;
+    NCOffset sum_d = 0, sum_t = 0, sum_s = 0;
 
     for(i=0; i<numClusterLevels_; i++)
     {
@@ -1659,7 +1668,8 @@ void NC_AllocateTmtxMLFMM
 	ofstream& NCout
 )
 {
-	int nlv, inoze, nnoze, i, j, k, k1, idfs;
+	int nlv, inoze, i, k, k1, idfs;
+    NCOffset j, nnoze;
 
 	// loop over the levels
 	for(nlv=0; nlv<numClusterLevels_; nlv++)
@@ -1671,13 +1681,14 @@ void NC_AllocateTmtxMLFMM
 			j += clulevarry[nlv].ClastArLv[i].NumOfDOFs;
 
 		}
-		tmtxlev[nlv].nEntriesT = j*clulevarry[nlv].nPoinSpheLv;
-		tmtxlev[nlv].nRowsT = clulevarry[nlv].nClustSLv*clulevarry[nlv].nPoinSpheLv;
+		tmtxlev[nlv].nEntriesT = nc_index::entries(nc_index::product(j, clulevarry[nlv].nPoinSpheLv));
+		tmtxlev[nlv].nRowsT = nc_index::dimension(nc_index::product(clulevarry[nlv].nClustSLv, clulevarry[nlv].nPoinSpheLv));
 
 		tmtxlev[nlv].jcolTmxLv = new int[nc_columns::compact ? j : tmtxlev[nlv].nEntriesT];
-		tmtxlev[nlv].irowTmxLv = new int[tmtxlev[nlv].nRowsT + 1];
+		tmtxlev[nlv].irowTmxLv = new NCOffset[tmtxlev[nlv].nRowsT + 1];
 
-        inoze = nnoze = 0;
+        inoze = 0;
+        nnoze = 0;
         const int directions = clulevarry[nlv].nPoinSpheLv;
         for (i=0; i<clulevarry[nlv].nClustSLv; ++i) {
             const auto& cluster = clulevarry[nlv].ClastArLv[i];
@@ -1709,7 +1720,8 @@ void NC_AllocateDmtxMLFMM
 	ofstream& NCout
  )
 {
-    int i, j, k, nnze, irowd, nlv, nrosdmtx, nnonzerdmtx;
+    int i, j, k, irowd, nlv, nrosdmtx;
+    NCOffset nnze, nnonzerdmtx;
 
     Vector<int> nclufar(numOriginalClusters_);
     Matrix<int> nuclfar(numOriginalClusters_, numOriginalReflectedClusters_);
@@ -1767,15 +1779,16 @@ void NC_AllocateDmtxMLFMM
                 clulevarry[nlv].ClastArLv[i].NumsFanClus[j] = nuclfar(i, j);
         }
 
-        nrosdmtx = clulevarry[nlv].nClustOLv*clulevarry[nlv].nPoinSpheLv;
+        nrosdmtx = nc_index::dimension(nc_index::product(clulevarry[nlv].nClustOLv, clulevarry[nlv].nPoinSpheLv));
         nnonzerdmtx = 0;
         for(i=0; i<clulevarry[nlv].nClustOLv; i++) nnonzerdmtx += nclufar[i];
-        nnonzerdmtx *= clulevarry[nlv].nPoinSpheLv;
+        nnonzerdmtx = nc_index::entries(nc_index::product(nnonzerdmtx, clulevarry[nlv].nPoinSpheLv));
 
         dmtxlev[nlv].jcolDmxLv = new int[nnonzerdmtx];
-        dmtxlev[nlv].irowDmxLv = new int[nrosdmtx + 1];
+        dmtxlev[nlv].irowDmxLv = new NCOffset[nrosdmtx + 1];
 
-        irowd = nnze = 0;
+        irowd = 0;
+        nnze = 0;
         for(i=0; i<clulevarry[nlv].nClustOLv; i++)
         {
             for(k=0; k<clulevarry[nlv].nPoinSpheLv; k++)
@@ -1800,7 +1813,8 @@ void NC_AllocateSmtxMLFMM
 	ofstream& NCout
 )
 {
-	int nlv, i, j, ij, kcol, itr;
+	int nlv, i, j, ij, kcol;
+    NCOffset itr;
 	Vector<int> nuclusrow(numRowsOfCoefficientMatrix_);
 
 	// loop over the levels
@@ -1829,8 +1843,9 @@ void NC_AllocateSmtxMLFMM
 		}
 
 		// create the address arrays of the S-matrix
-		smtxlev[nlv].jcolSmxLv = new int[nc_columns::compact ? numRowsOfCoefficientMatrix_ : smtxlev[nlv].nEntriesS];
-		smtxlev[nlv].irowSmxLv = new int[numRowsOfCoefficientMatrix_ + 1];
+		nc_index::entries(smtxlev[nlv].nEntriesS);
+        smtxlev[nlv].jcolSmxLv = new int[nc_columns::compact ? numRowsOfCoefficientMatrix_ : smtxlev[nlv].nEntriesS];
+		smtxlev[nlv].irowSmxLv = new NCOffset[nc_index::dimension(numRowsOfCoefficientMatrix_) + 1];
 
 		// compute the address arrays for the S-matrix
 		itr = 0;
@@ -1875,13 +1890,13 @@ void NC_AllocateNmtx
         }
         nelij = 0;
         for(j=0; j<numOriginalClusters_; j++) if(bneacluo[j]) nelij += ClustArray[j].NumOfDOFs;
-        numNonZeroEntries_ += neli*nelij;
+        numNonZeroEntries_ += NCOffset(neli)*nelij;
     }
 
 
-    jcolnea = new int[numNonZeroEntries_];
-    irownea = new int[numRowsOfCoefficientMatrix_ + 1];
-    int ij, ine, ij0, ij1, ijk, idfs;
+    jcolnea = new int[nc_index::entries(numNonZeroEntries_)];
+    irownea = new NCOffset[nc_index::dimension(numRowsOfCoefficientMatrix_) + 1];
+    NCOffset ijk;
 
     // compute the bool variable indicating if the T-vector should be computed
     boolComputeTVector_ = false;
@@ -1897,56 +1912,50 @@ void NC_AllocateNmtx
         }
     }
 
-    // compute for the near field matrix:
-    //		(1) array of the column numbers of each nonzero
-    //      (2) array of the adresses of the first nonzero in each row
-    Matrix<bool> nuclus(numRowsOfCoefficientMatrix_, numOriginalClusters_, false);
-
-    for(i=0; i<numOriginalClusters_; i++)
-    {
-        ine = ClustArray[i].NumNeaClus;
-        idfs = ClustArray[i].NDOFsPeEl;
-        for(j=0; j<ClustArray[i].NumOfEl; j++)
-        {
-            ij = ClustArray[i].NumsOfEl[j];
-            ij0 = jelist[ij][0];
-            for(k=0; k<ine; k++)
-            {
-                nori_clu = ClustArray[ClustArray[i].NumsNeaClus[k]].OriClust;
-                if(!nuclus(ij0, nori_clu)) nuclus(ij0, nori_clu) =  true;
-            }
-            if(idfs == 2)
-            {
-                ij1 = jelist[ij][1];
-                for(k=0; k<ine; k++)
-                {
-                    nori_clu = ClustArray[ClustArray[i].NumsNeaClus[k]].OriClust;
-                    if(!nuclus(ij1, nori_clu)) nuclus(ij1, nori_clu) =  true;
-                }
+    // A row has one owner. Store its sorted unique original neighbours
+    // once per cluster instead of a dense (rows x clusters) boolean mask.
+    std::vector<int> owner(numRowsOfCoefficientMatrix_, -1);
+    std::vector<std::vector<int>> neighbours(numOriginalClusters_);
+    for (i=0; i<numOriginalClusters_; ++i) {
+        const auto& cluster = ClustArray[i];
+        auto& cols = neighbours[i];
+        for (j=0; j<cluster.NumNeaClus; ++j) {
+            int col = ClustArray[cluster.NumsNeaClus[j]].OriClust;
+            if (col<0 || col>=numOriginalClusters_)
+                NC_Error_Exit_0(NCout, "Invalid near field cluster");
+            cols.push_back(col);
+        }
+        std::sort(cols.begin(), cols.end());
+        cols.erase(std::unique(cols.begin(), cols.end()), cols.end());
+        for (j=0; j<cluster.NumOfEl; ++j) {
+            const int el = cluster.NumsOfEl[j];
+            for (k=0; k<cluster.NDOFsPeEl; ++k) {
+                int row = jelist[el][k];
+                if (row<0 || row>=numRowsOfCoefficientMatrix_ || owner[row]!=-1)
+                    NC_Error_Exit_0(NCout, "Invalid near field row owner");
+                owner[row] = i;
             }
         }
     }
-
     ijk = 0;
-    for(i=0; i<numRowsOfCoefficientMatrix_; i++)
-    {
+    for (i=0; i<numRowsOfCoefficientMatrix_; ++i) {
         irownea[i] = ijk;
-        for(j=0; j<numOriginalClusters_; j++)
-        {
-            if(!nuclus(i, j)) continue;
-            for(k=0; k<ClustArray[j].NumOfEl; k++)
-            {
-                ij0 = ClustArray[j].NumsOfEl[k];
-                jcolnea[ijk++] = jelist[ij0][0];
-                if(ClustArray[j].NDOFsPeEl == 2) jcolnea[ijk++] = jelist[ij0][1];
+        if (owner[i]<0) NC_Error_Exit_0(NCout, "Missing near field row owner");
+        for (int col : neighbours[owner[i]]) {
+            const auto& block = ClustArray[col];
+            if (ijk+block.NumOfDOFs > numNonZeroEntries_)
+                NC_Error_Exit_0(NCout, "Near field block exceeds allocation");
+            for (k=0; k<block.NumOfEl; ++k) {
+                const int el = block.NumsOfEl[k];
+                for (int dof=0; dof<block.NDOFsPeEl; ++dof)
+                    jcolnea[ijk++] = jelist[el][dof];
             }
         }
     }
     irownea[i] = ijk;
 
     if(ijk != numNonZeroEntries_)
-        NC_Error_Exit_2(NCout, "ijk must equal to numNonZeroEntries_!", "ijk = ", ijk,
-                        "numNonZeroEntries_ = ", numNonZeroEntries_);
+        NC_Error_Exit_0(NCout, "Near field nonzero count mismatch");
 }
 
 // check the generated clusters, see if each boundary elements is included by the clusters just once

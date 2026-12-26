@@ -3,6 +3,7 @@
 #include "NC_ConstantsVariables.h"
 #include "NC_Arrays.h"
 #include <iostream>
+#include <type_traits>
 #include <fstream>
 #include <iomanip>
 extern Complex *zL_incom,*zU_incom;
@@ -15,8 +16,9 @@ int main(){
     std::cout<<std::setprecision(17);
     while(std::cin>>id>>n>>method>>degree>>nz){
         numRowsOfCoefficientMatrix_=n;methodFMM_=method;scanningDegreeLU_=degree;numClusterLevels_=0;
-        irownea=new int[n+1];jcolnea=new int[nz];zcoefl=new Complex[nz];zrhs=new Complex[n];
-        irowsmtx=new int[n+1]();zsmtx=new Complex[0];
+        using Offset = std::remove_pointer<decltype(irownea)>::type;
+        irownea=new Offset[n+1];jcolnea=new int[nz];zcoefl=new Complex[nz];zrhs=new Complex[n];
+        irowsmtx=new Offset[n+1]();zsmtx=new Complex[0];
         for(int i=0;i<=n;++i)std::cin>>irownea[i];
         for(int i=0;i<nz;++i)std::cin>>jcolnea[i];
         for(int i=0;i<nz;++i){double a,b;std::cin>>a>>b;zcoefl[i].set(a,b);}
