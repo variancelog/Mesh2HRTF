@@ -110,3 +110,20 @@ every CGS step and check the explicit residual against the RHS before the
 final right preconditioner solve. The report contains vector sizes, digests
 and residuals. These instrumented builds perform an extra matrix product and
 write per-row data, so use a separate, uninstrumented build for timing.
+
+### Directional translation columns
+
+Direct multilevel D now uses the sorted source-cluster lists that coefficient
+assembly already owns. A row has one fixed direction. Its source vector
+column is the source cluster number times the level direction count, plus
+that direction. The matrix keeps every complex coefficient and its CSR row
+offsets. The coarsest transposed multiply and single-level FMM keep their
+existing access patterns.
+
+`NUMCALC_COMPACT_D` defaults to the value of `NUMCALC_COMPACT_TS`. Set it
+explicitly to zero or one to test the two choices independently. The
+multilevel check exercises all four combinations and requires the reduction
+in integer storage to equal exactly one 32-bit column per D coefficient.
+The translation probe exercises noncontiguous neighbours, empty rows,
+reflected source indices, offsets above INT_MAX and invalid counts.
+A clean rebuild is required after changing preprocessor options.

@@ -1,7 +1,7 @@
 #include "NC_FarRows.h"
 #include <vector>
 #include <algorithm>
-#include "NC_ColumnLayout.h"
+#include "NC_TranslationLayout.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Addresses.cpp                                          *
@@ -1671,8 +1671,8 @@ void NC_AllocateDmtxMLFMM
 	ofstream& NCout
  )
 {
-    int i, j, k, irowd, nlv, nrosdmtx;
-    NCOffset nnze, nnonzerdmtx;
+    int i, nlv, nrosdmtx;
+    NCOffset nnonzerdmtx;
 
     maxRowNumberD_ = 0;
     for(nlv=0; nlv<numClusterLevels_; nlv++)
@@ -1689,23 +1689,7 @@ void NC_AllocateDmtxMLFMM
         for(i=0; i<clulevarry[nlv].nClustOLv; i++) nnonzerdmtx += clulevarry[nlv].ClastArLv[i].NumFanClus;
         nnonzerdmtx = nc_index::entries(nc_index::product(nnonzerdmtx, clulevarry[nlv].nPoinSpheLv));
 
-        dmtxlev[nlv].jcolDmxLv = new int[nnonzerdmtx];
-        dmtxlev[nlv].irowDmxLv = new NCOffset[nrosdmtx + 1];
-
-        irowd = 0;
-        nnze = 0;
-        for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-        {
-            for(k=0; k<clulevarry[nlv].nPoinSpheLv; k++)
-            {
-                dmtxlev[nlv].irowDmxLv[irowd++] =  nnze;
-                for(j=0; j<clulevarry[nlv].ClastArLv[i].NumFanClus; j++)
-                    dmtxlev[nlv].jcolDmxLv[nnze++] =
-                    clulevarry[nlv].ClastArLv[i].NumsFanClus[j]*clulevarry[nlv].nPoinSpheLv + k;
-            }
-        }
-
-        dmtxlev[nlv].irowDmxLv[irowd] =  nnze;
+        nc_columns::build_d_columns(clulevarry[nlv], dmtxlev[nlv], nrosdmtx, nnonzerdmtx);
         if(maxRowNumberD_ < nrosdmtx) maxRowNumberD_ = nrosdmtx;
         dmtxlev[nlv].nRowsD = nrosdmtx;
         dmtxlev[nlv].nEntriesD = nnonzerdmtx;

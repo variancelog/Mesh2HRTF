@@ -76,8 +76,13 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
             assert actual == expected, (name, mode, threads)
         if mode == "csr":
             csr_ints = ints
-        elif mode == "compact":
+        elif mode == "ts":
+            ts_ints = ints
             assert 0 < ints < csr_ints
+        elif mode == "d":
+            assert csr_ints - ints == sum(matrices["D"])
+        elif mode == "compact":
+            assert 0 < ints < ts_ints and ts_ints - ints == sum(matrices["D"])
         reports.append(dict(layout=mode, threads=threads, integer_units=ints,
                             levels=matrices, convergence=actual[1], **audit))
     print(name, "passed", flush=True)
@@ -130,15 +135,16 @@ def main():
                         str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
                        check=True)
         subprocess.run([str(probe)], check=True)
-    for mode, compact in (("csr", 0), ("compact", 1)):
-        flag = f"-DNUMCALC_COMPACT_TS={compact}"
-        probe = work / ("probe-" + mode)
-        subprocess.run([args.cxx, "-std=c++11", "-O2", flag, "-I", str(SOURCE),
-                        str(Path(__file__).with_name("columns_probe.cpp")), "-o", str(probe)],
-                       check=True)
-        subprocess.run([str(probe)], check=True)
-        binary = build(SOURCE, work / mode, args.cxx, 1, flag, instrument)
-        for threads in ([1] if not compact else [1, 8]):
+    for mode, ts, d in (("csr", 0, 0), ("ts", 1, 0), ("d", 0, 1), ("compact", 1, 1)):
+        flags = [f"-DNUMCALC_COMPACT_TS={ts}", f"-DNUMCALC_COMPACT_D={d}"]
+        for name in ("columns", "translation"):
+            probe = work / (name + "-" + mode)
+            subprocess.run([args.cxx, "-std=c++11", "-O2", *flags, "-I", str(SOURCE),
+                            str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
+                           check=True)
+            subprocess.run([str(probe)], check=True)
+        binary = build(SOURCE, work / mode, args.cxx, 1, " ".join(flags), instrument)
+        for threads in ([1, 8] if d else [1]):
             binaries.append((binary, threads, mode))
     cases = [("sphere", 8000, .068, False, False, True),
              ("mirror", 6500, .068, False, True, True),

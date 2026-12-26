@@ -1,5 +1,5 @@
 #include "NC_FarRows.h"
-#include "NC_ColumnLayout.h"
+#include "NC_TranslationLayout.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Main.cpp                                               *
@@ -680,7 +680,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
               nnonzers = nc_index::add(nnonzers, nc_index::product(row.size(),
                                       clulevarry[nlv].nPoinSpheLv));
           });
-          nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(clulevarry[nlv].nClustOLv)*clulevarry[nlv].nPoinSpheLv));
+          nint = nc_index::add(nint, nc_index::csr(nc_columns::compact_d ? 0 : nnonzers, NCOffset(clulevarry[nlv].nClustOLv)*clulevarry[nlv].nPoinSpheLv));
 	  ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	  cout << "D Matrix level " << nlv << ": " << nnonzers << "\n";

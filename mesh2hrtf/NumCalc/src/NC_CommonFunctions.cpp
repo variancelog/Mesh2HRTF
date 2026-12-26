@@ -1,5 +1,5 @@
 #include "NC_Offsets.h"
-#include "NC_ColumnLayout.h"
+#include "NC_TranslationLayout.h"
 // Modified for Mesh2HRTF-perf on 2026-10-12: sparse ILU and OpenMP
 // acceleration, with pressure-only HRTF postprocessing.
 // Original authorship is retained below. License: EUPL-1.2 (LICENSE.txt).
@@ -1461,8 +1461,11 @@ for(i=0;i<dmtxlev[ilv].nRowsD;i++)
                         for(j=begin;j<dmtxlev[ilv].irowDmxLv[i+1];j++)
                             clulevarry[ilv].zwkS[i]+=dmtxlev[ilv].zDmxLv[j]*workspace.transposed_t[offset+neighbors[j-begin]];
                     } else {
-                        for(j=dmtxlev[ilv].irowDmxLv[i];j<dmtxlev[ilv].irowDmxLv[i+1];j++)
-                            clulevarry[ilv].zwkS[i]+=dmtxlev[ilv].zDmxLv[j]*clulevarry[ilv].zwkT[dmtxlev[ilv].jcolDmxLv[j]];
+                        const auto& d = dmtxlev[ilv];
+                        const NCOffset begin = d.irowDmxLv[i];
+                        const auto cols = nc_columns::d_columns(clulevarry[ilv], d, i);
+                        for(j=begin; j<d.irowDmxLv[i+1]; ++j)
+                            clulevarry[ilv].zwkS[i]+=d.zDmxLv[j]*clulevarry[ilv].zwkT[cols[j-begin]];
                     }
                 }
 #ifdef MRADM_ENABLE_OMP
