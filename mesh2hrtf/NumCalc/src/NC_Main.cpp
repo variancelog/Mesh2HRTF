@@ -1,3 +1,4 @@
+#include "NC_RowILU.h"
 #include "NC_FarRows.h"
 #include "NC_TranslationLayout.h"
 /*===========================================================================*\
@@ -698,6 +699,14 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	}
 	break;
       } // the FMM switch
+#if NUMCALC_ROW_ILU
+      if (methodSolver_ == 0 && methodPreconditioner_ == 0) {
+          // The widest selected row fits the equation count. Accounting
+          // for one complex row and one int map also covers gather scratch.
+          nint = nc_index::add(nint, numRowsOfCoefficientMatrix_);
+          ncmplx = nc_index::add(ncmplx, numRowsOfCoefficientMatrix_);
+      }
+#endif
       cout << "Total Nr. of Integers: " << nint << "\n";
       cout << "Total Nr. of Cmplxdble: " << ncmplx << "\n";
       // Integer units include two 32-bit words per 64-bit row offset.

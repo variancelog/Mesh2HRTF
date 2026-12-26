@@ -143,3 +143,23 @@ bitwise equivalence. Contraction can otherwise affect the last digits on
 platforms with FMA. The multilevel test runs all pairing combinations in
 serial and parallel, checks intermediate vectors and residuals against the
 unmodified baseline, and probes empty rows and group boundaries.
+
+### Row-oriented incomplete LU
+
+`NUMCALC_ROW_ILU=1` selects an experimental numeric factorization on the
+original sorted, thresholded pattern. Each row visits its lower pivots in
+ascending order. For a given output entry, this subtracts exactly the same
+products in the same order as the column-based implementation. Entries
+outside the selected pattern receive no updates. Strict U temporarily uses
+row order, then an in-place permutation restores the existing column layout
+before either triangular solve. The permutation reuses discarded symbolic
+indices. The RAM estimate includes an additional integer map and a bound of
+one complex row for work space.
+
+The default remains 0. To compare the candidate with the upstream factors,
+solutions and fields, run the main regression with `--row-ilu`, optionally
+adding `--pair-rows 3`. The multilevel suite also checks the combination,
+and `row_ilu_probe.cpp` verifies 224 small cases against an independent
+masked dense Crout loop, including triangular, disconnected, banded and
+nonsymmetric patterns and duplicate input indices. All bitwise comparisons
+use a common compiler and disable floating-point contraction.

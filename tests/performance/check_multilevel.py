@@ -57,6 +57,7 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
         estimate = subprocess.check_output(args, cwd=folder, text=True, timeout=120,
                                            env=environment(threads), stderr=subprocess.STDOUT)
         ints = int(re.search(r"Total Nr. of Integers: (\d+)", estimate)[1])
+        complexes = int(re.search(r"Total Nr. of Cmplxdble: (\d+)", estimate)[1])
         log = execute(binary, folder, threads, adaptive=adaptive)
         output = (folder / "NC1-1.out").read_text()
         matrices = {}
@@ -75,16 +76,19 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
         else:
             assert actual == expected, (name, mode, threads)
         if mode == "csr":
-            csr_ints = ints
+            csr_ints, csr_complex = ints, complexes
         elif mode == "ts":
             ts_ints = ints
             assert 0 < ints < csr_ints
         elif mode == "d":
             assert csr_ints - ints == sum(matrices["D"])
-        elif mode in ("compact", "pair-s", "pair-t", "pair-ts"):
-            assert 0 < ints < ts_ints and ts_ints - ints == sum(matrices["D"])
+        elif mode in ("compact", "pair-s", "pair-t", "pair-ts", "row-ilu", "paired-ilu"):
+            scratch = (int(re.search(r"Number of equations = (\d+)", output)[1])
+                       if mode.endswith("ilu") else 0)
+            assert 0 < ints < ts_ints and ts_ints - ints + scratch == sum(matrices["D"])
+            assert complexes == csr_complex + scratch
         reports.append(dict(layout=mode, threads=threads, integer_units=ints,
-                            levels=matrices, convergence=actual[1], **audit))
+                            complex_units=complexes, levels=matrices, convergence=actual[1], **audit))
     print(name, "passed", flush=True)
     return reports
 
@@ -129,18 +133,18 @@ def main():
                  export_reference(work / "reference-source", REFERENCE))
     legacy = build(reference, work / "legacy", args.cxx, 1, instrument=instrument)
     binaries = [(legacy, 1, "legacy")]
-    for name in ("offsets", "cluster"):
+    for name in ("offsets", "cluster", "row_ilu"):
         probe = work / name
-        subprocess.run([args.cxx, "-std=c++11", "-O2", "-I", str(SOURCE),
+        subprocess.run([args.cxx, "-std=c++11", "-O2", "-ffp-contract=off", "-I", str(SOURCE),
                         str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
                        check=True)
         subprocess.run([str(probe)], check=True)
     modes = [("csr", 0, 0, 0), ("ts", 1, 0, 0), ("d", 0, 1, 0),
              ("compact", 1, 1, 0), ("pair-s", 1, 1, 1), ("pair-t", 1, 1, 2),
-             ("pair-ts", 1, 1, 3)]
+             ("pair-ts", 1, 1, 3), ("row-ilu", 1, 1, 0), ("paired-ilu", 1, 1, 3)]
     for mode, ts, d, pairing in modes:
         flags = [f"-DNUMCALC_COMPACT_TS={ts}", f"-DNUMCALC_COMPACT_D={d}",
-                 f"-DNUMCALC_PAIR_ROWS={pairing}"]
+                 f"-DNUMCALC_PAIR_ROWS={pairing}", f"-DNUMCALC_ROW_ILU={int(mode.endswith('ilu'))}"]
         for name in ("columns", "translation", "row_pairs"):
             probe = work / (name + "-" + mode)
             subprocess.run([args.cxx, "-std=c++11", "-O2", "-ffp-contract=off", *flags, "-I", str(SOURCE),

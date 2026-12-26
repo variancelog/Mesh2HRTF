@@ -291,6 +291,8 @@ def main():
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--reference-source", type=Path)
     parser.add_argument("--cxx", default="g++")
+    parser.add_argument("--row-ilu", action="store_true")
+    parser.add_argument("--pair-rows", type=int, choices=(0,1,2,3), default=0)
     parser.add_argument("--threads", nargs="+", type=int, default=[1, 8])
     args = parser.parse_args()
     if not args.threads or min(args.threads) < 1:
@@ -300,13 +302,15 @@ def main():
     reference = (args.reference_source.resolve() if args.reference_source else
                  export_reference(work / "reference-source"))
     binaries = {"reference": build(reference, work / "reference", args.cxx)}
+    candidate_flags = (f"-DNUMCALC_ROW_ILU={int(args.row_ilu)} "
+                       f"-DNUMCALC_PAIR_ROWS={args.pair_rows}")
     for name, velocity in (("pressure", 0), ("velocity", 1)):
-        binaries[name] = build(SOURCE, work / name, args.cxx, velocity)
+        binaries[name] = build(SOURCE, work / name, args.cxx, velocity, candidate_flags)
     ilu = check_ilu(work / "reference", work / "pressure", work / "ilu", args.cxx)
     spheres = check_spheres(binaries, work, args.threads)
     extended = check_extended(binaries, work, args.threads)
     check_cleanup(work)
-    report = {"passed": True, "reference_commit": BASE,
+    report = {"passed": True, "reference_commit": BASE, "candidate_flags": candidate_flags,
               "compiler": subprocess.check_output([args.cxx, "--version"], text=True).splitlines()[0],
               "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                                 for p in sorted(SOURCE.glob("NC_*.cpp"))},

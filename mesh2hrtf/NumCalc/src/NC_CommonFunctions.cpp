@@ -1,3 +1,4 @@
+#include "NC_RowILU.h"
 #include "NC_RowPairs.h"
 #include "NC_Offsets.h"
 #include "NC_TranslationLayout.h"
@@ -1759,6 +1760,16 @@ void NC_IncompleteLUDecomposition
 
     mradm_ilu_phase("lu_pattern");
 
+#if NUMCALC_ROW_ILU
+    if (!selected) NC_Error_Exit_0(NCout,"Empty ILU pattern");
+    nc_ilu::gather(numRowsOfCoefficientMatrix_, sorted_rows, sorted_columns,
+                   nL_firnu, nU_firnu, nU_rownu, zL_incom, zU_incom,
+                   &jcol_tru[0], methodFMM_==0, methodFMM_ ? irownea : nullptr,
+                   methodFMM_ ? jcolnea : nullptr, zcoefl);
+    mradm_ilu_phase("value_gather");
+    nc_ilu::factor(numRowsOfCoefficientMatrix_, sorted_rows, sorted_columns,
+                   nL_firnu, zL_incom, zU_incom, &jcol_tru[0]);
+#else
     if(methodFMM_==0){
         for(i=0;i<numRowsOfCoefficientMatrix_;++i){
             for(j=nL_firnu[i];j<nL_firnu[i+1];++j)zL_incom[j]=zcoefl[i*numRowsOfCoefficientMatrix_+nL_colnu[j]];
@@ -1820,6 +1831,7 @@ void NC_IncompleteLUDecomposition
         }
     }
 
+#endif
     mradm_ilu_phase("factorization");
 }
 
