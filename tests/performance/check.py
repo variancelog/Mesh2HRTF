@@ -27,13 +27,15 @@ def run(command, cwd, log, **kwargs):
                        **kwargs)
 
 
-def build(source, destination, cxx, velocity=None, extra_flags=''):
+def build(source, destination, cxx, velocity=None, extra_flags='', instrument=None):
     src = destination / "src"
     src.mkdir(parents=True)
     (destination / "bin").mkdir()
     for path in source.iterdir():
         if path.suffix in (".cpp", ".h") or path.name == "Makefile":
             shutil.copy2(path, src / path.name)
+    if instrument is not None:
+        instrument(src)
     args = ["make", "-j4", "CC=" + cxx, "CXX=" + cxx,
             "OPTIM=-O2 -DNDEBUG -ffp-contract=off " + extra_flags]
     if velocity is not None:
@@ -42,16 +44,16 @@ def build(source, destination, cxx, velocity=None, extra_flags=''):
     return destination / "bin/NumCalc"
 
 
-def export_reference(destination):
+def export_reference(destination, revision=BASE):
     destination.mkdir()
     prefix = "mesh2hrtf/NumCalc/src/"
     names = subprocess.check_output(
-        ["git", "ls-tree", "-r", "--name-only", BASE, prefix],
+        ["git", "ls-tree", "-r", "--name-only", revision, prefix],
         cwd=ROOT, text=True).splitlines()
     for name in names:
         if Path(name).suffix in (".cpp", ".h") or name.endswith("/Makefile"):
             (destination / Path(name).name).write_bytes(
-                subprocess.check_output(["git", "show", BASE + ":" + name],
+                subprocess.check_output(["git", "show", revision + ":" + name],
                                         cwd=ROOT))
     return destination
 

@@ -101,3 +101,12 @@ complementary lists of all far clusters. Single-level FMM still uses its
 original far lists. The same row generator drives the RAM estimate and D
 assembly. The cluster probe checks it against 80 dense synthetic graphs
 including empty interaction rows and noncontiguous children.
+
+The multilevel check also builds the original 32-bit CSR solver from
+`05ea287`. In a shallow checkout, pass its original source directory
+using `--reference-source`. Test hooks run in the temporary copies of all
+three builds. They compare the full-precision complex vectors produced at
+every CGS step and check the explicit residual against the RHS before the
+final right preconditioner solve. The report contains vector sizes, digests
+and residuals. These instrumented builds perform an extra matrix product and
+write per-row data, so use a separate, uninstrumented build for timing.

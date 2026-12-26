@@ -1,12 +1,47 @@
 #!/usr/bin/env python3
 """Exercise direct MLFMM, not its small-problem fallback. EUPL-1.2."""
 import argparse
+import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
 
-from check import SOURCE, build, convergence, environment, execute, sphere_case
+from check import SOURCE, build, convergence, environment, execute, export_reference, sphere_case
+
+
+# The last expanded layout before the column, offset and tree changes.
+REFERENCE = "05ea287d6555f0cabeaa4778d4c502bb2643ce77"
+
+
+def instrument(src):
+    """Use identical test-only hooks on both sides. Production sources stay intact."""
+    p = src / "NC_CommonFunctions.cpp"
+    text = p.read_text()
+    hooks = Path(__file__).with_name("cgs_audit.h").read_text()
+    store = "for(i=0; i<numRowsOfCoefficientMatrix_; i++) zrhs[i] = zX_j[i];"
+    edits = {"BeginCGS:": hooks + "\nBeginCGS:", store: "explicit_residual();\n" + store}
+    for x, y in (("zP_j", "zV_j"), ("zUQ_j", "zAUQ_j")):
+        call = f"NC_MatrixVectorMultiplication({x}, {y}, workspace);"
+        edits[call] = call + f" record({y});"
+    for target, replacement in edits.items():
+        assert text.count(target) == 1, target
+        text = text.replace(target, replacement)
+    p.write_text(text)
+
+
+def products(folder, steps=1):
+    norms = list(map(float, (folder / "residuals.txt").read_text().split()))
+    assert len(norms) == steps and all(math.isfinite(x) and 0 <= x < 1e-9 for x in norms), norms
+    data = (folder / "products.bin").read_bytes()
+    output = (folder / f"NC1-{steps}.out").read_text()
+    rows = int(re.search(r"Number of equations = (\d+)", output)[1])
+    # Two products per iteration, followed by the candidate and its product.
+    vectors = sum(2 * (int(j) + 1) + 2 for j, _ in convergence(folder, steps))
+    assert len(data) == 16 * rows * vectors
+    return dict(products_sha256=hashlib.sha256(data).hexdigest(),
+                product_values=len(data) // 16, explicit_residuals=norms)
 
 
 def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
@@ -33,14 +68,18 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
         assert f"threads {threads}" in log
         fields = ["pBoundary", "vBoundary", "pEvalGrid", "vEvalGrid"]
         values = [(folder / "be.out/be.1" / f).read_bytes() for f in fields]
-        actual = (values, convergence(folder), matrices)
+        audit = products(folder)
+        actual = (values, convergence(folder), matrices, audit)
         if expected is None:
-            expected, csr_ints = actual, ints
+            expected = actual
         else:
             assert actual == expected, (name, mode, threads)
+        if mode == "csr":
+            csr_ints = ints
+        elif mode == "compact":
             assert 0 < ints < csr_ints
         reports.append(dict(layout=mode, threads=threads, integer_units=ints,
-                            levels=matrices, convergence=actual[1]))
+                            levels=matrices, convergence=actual[1], **audit))
     print(name, "passed", flush=True)
     return reports
 
@@ -61,11 +100,12 @@ def series(work, binaries):
                    for step in range(1, 4)]
         assert records[0] == records[2]
         history = convergence(folder, 3)
+        audit = products(folder, 3)
         if expected is None:
-            expected = records, history
+            expected = records, history, audit
         else:
-            assert (records, history) == expected
-        reports.append(dict(layout=mode, threads=threads, convergence=history))
+            assert (records, history, audit) == expected
+        reports.append(dict(layout=mode, threads=threads, convergence=history, **audit))
     print("Multilevel repeated frequencies passed", flush=True)
     return reports
 
@@ -74,12 +114,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--cxx", default="g++")
+    parser.add_argument("--reference-source", type=Path)
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Assertions are required")
     work = args.work_dir.resolve()
     work.mkdir(parents=True)
-    binaries = []
+    reference = (args.reference_source.resolve() if args.reference_source else
+                 export_reference(work / "reference-source", REFERENCE))
+    legacy = build(reference, work / "legacy", args.cxx, 1, instrument=instrument)
+    binaries = [(legacy, 1, "legacy")]
     for name in ("offsets", "cluster"):
         probe = work / name
         subprocess.run([args.cxx, "-std=c++11", "-O2", "-I", str(SOURCE),
@@ -93,7 +137,7 @@ def main():
                         str(Path(__file__).with_name("columns_probe.cpp")), "-o", str(probe)],
                        check=True)
         subprocess.run([str(probe)], check=True)
-        binary = build(SOURCE, work / mode, args.cxx, 1, flag)
+        binary = build(SOURCE, work / mode, args.cxx, 1, flag, instrument)
         for threads in ([1] if not compact else [1, 8]):
             binaries.append((binary, threads, mode))
     cases = [("sphere", 8000, .068, False, False, True),
@@ -101,6 +145,7 @@ def main():
              ("mixed", 5000, .075, True, False, False)]
     report = {case[0]: compare(work, binaries, *case) for case in cases}
     report["series"] = series(work, binaries)
+    report["reference_commit"] = None if args.reference_source else REFERENCE
     (work/"report.json").write_text(json.dumps(report, indent=2)+"\n")
 
 
