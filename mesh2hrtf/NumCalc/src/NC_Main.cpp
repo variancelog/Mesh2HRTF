@@ -908,6 +908,15 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	    delete [] clulevarry[j].zwkS;
 
 
+            // D neighbours are rebuilt for each frequency even when the
+            // cluster tree survives. Retire these lists with their D matrix.
+            for (int c=0; c<clulevarry[j].nClustOLv; ++c) {
+                auto& cluster = clulevarry[j].ClastArLv[c];
+                delete[] cluster.NumsFanClus;
+                cluster.NumsFanClus = nullptr;
+                cluster.NumFanClus = 0;
+            }
+
 	    delete [] dmtxlev[j].jcolDmxLv;
 	    delete [] dmtxlev[j].irowDmxLv;
 	    delete [] dmtxlev[j].zDmxLv;

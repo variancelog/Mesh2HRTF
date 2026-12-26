@@ -45,6 +45,31 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
     return reports
 
 
+def series(work, binaries):
+    """Reuse the same tree across three solves, returning to the first frequency."""
+    expected = None
+    reports = []
+    for binary, threads, mode in binaries:
+        folder = work / "series" / (mode + str(threads))
+        sphere_case(folder, 4, .12, .2+.15j, mirror=True,
+                    frequencies=(6500, 8000, 6500), resolution=4, cluster_size=.068)
+        execute(binary, folder, threads, steps=3, adaptive=True)
+        text = (folder / "NC1-3.out").read_text()
+        assert text.count("Nonzeros of T_lev_1") == 3
+        fields = ("pBoundary", "vBoundary", "pEvalGrid", "vEvalGrid")
+        records = [[(folder / f"be.out/be.{step}" / f).read_bytes() for f in fields]
+                   for step in range(1, 4)]
+        assert records[0] == records[2]
+        history = convergence(folder, 3)
+        if expected is None:
+            expected = records, history
+        else:
+            assert (records, history) == expected
+        reports.append(dict(layout=mode, threads=threads, convergence=history))
+    print("Multilevel repeated frequencies passed", flush=True)
+    return reports
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=Path)
@@ -75,6 +100,7 @@ def main():
              ("mirror", 6500, .068, False, True, True),
              ("mixed", 5000, .075, True, False, False)]
     report = {case[0]: compare(work, binaries, *case) for case in cases}
+    report["series"] = series(work, binaries)
     (work/"report.json").write_text(json.dumps(report, indent=2)+"\n")
 
 
