@@ -1,3 +1,4 @@
+#include "NC_ColumnLayout.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Main.cpp                                               *
@@ -656,11 +657,12 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  nnonzers = 0;
 	  for(i=0; i<clulevarry[nlv].nClustSLv; i++)
 	    nnonzers += clulevarry[nlv].ClastArLv[i].NumOfDOFs;
-	  nnonzers *= clulevarry[nlv].nPoinSpheLv;
+	  const auto t_columns = nnonzers;
+          nnonzers *= clulevarry[nlv].nPoinSpheLv;
 
 	  cout << "Tmatrix level " << nlv << ": " << nnonzers << "\n";
 
-	  nint += (uint)nnonzers + (uint)clulevarry[nlv].nClustSLv*clulevarry[nlv].nPoinSpheLv + 1;
+	  nint += (uint)(nc_columns::compact ? t_columns : nnonzers) + (uint)clulevarry[nlv].nClustSLv*clulevarry[nlv].nPoinSpheLv + 1;
 	  ncmplx += (uint)nnonzers;
 	}
 
@@ -712,7 +714,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	for(nlv=0; nlv<numClusterLevels_; nlv++) {
 	  nnonzers = numRowsOfCoefficientMatrix_ * clulevarry[nlv].nPoinSpheLv;
 
-	  nint += (uint)nnonzers + (uint)numRowsOfCoefficientMatrix_ + 1;
+	  nint += (uint)(nc_columns::compact ? numRowsOfCoefficientMatrix_ : nnonzers) + (uint)numRowsOfCoefficientMatrix_ + 1;
 	  ncmplx += (uint)nnonzers;
 
 	  cout << "S Matrix level " << nlv << ": " << nnonzers << "\n";

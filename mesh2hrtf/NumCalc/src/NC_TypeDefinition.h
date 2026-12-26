@@ -696,7 +696,7 @@ struct T_mtx_lev
 {
     int nRowsT;			// number of rows of the matrx T
     int nEntriesT;		// number of nonzero entries of the matrx T
-    int *jcolTmxLv;		// column number of each nonzero of the T-matrix
+    int *jcolTmxLv;		// one DOF list per cluster in compact mode, full columns otherwise
     int *irowTmxLv;		// number of the first nonzero of each row of the T-matrix
     Complex *zTmxLv;	// array for nonzeros of the T-matrix
     Complex *zTvcLv;    // the T-vector
@@ -707,7 +707,7 @@ struct S_mtx_lev
 {
     int nRowsS;			// number of rows of the matrx S
     int nEntriesS;		// number of nonzero entries of the matrx S
-    int *jcolSmxLv;		// column number of each nonzero of the S-matrix
+    int *jcolSmxLv;		// first direction per nonempty row in compact mode, full columns otherwise
     int *irowSmxLv;		// number of the first nonzero of each row of the S-matrix
     Complex *zSmxLv;	// array for nonzeros of the S-matrix
 };

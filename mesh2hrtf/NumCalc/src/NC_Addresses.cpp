@@ -1,3 +1,4 @@
+#include "NC_ColumnLayout.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Addresses.cpp                                          *
@@ -1673,24 +1674,31 @@ void NC_AllocateTmtxMLFMM
 		tmtxlev[nlv].nEntriesT = j*clulevarry[nlv].nPoinSpheLv;
 		tmtxlev[nlv].nRowsT = clulevarry[nlv].nClustSLv*clulevarry[nlv].nPoinSpheLv;
 
-		tmtxlev[nlv].jcolTmxLv = new int[tmtxlev[nlv].nEntriesT];
+		tmtxlev[nlv].jcolTmxLv = new int[nc_columns::compact ? j : tmtxlev[nlv].nEntriesT];
 		tmtxlev[nlv].irowTmxLv = new int[tmtxlev[nlv].nRowsT + 1];
 
-		inoze = nnoze = 0;
-		for(i=0; i<clulevarry[nlv].nClustSLv; i++)
-		{
-			idfs = clulevarry[nlv].ClastArLv[i].NDOFsPeEl;
-			for(j=0; j<clulevarry[nlv].nPoinSpheLv; j++)
-			{
-				tmtxlev[nlv].irowTmxLv[inoze++] = nnoze;
-				for(k=0; k<clulevarry[nlv].ClastArLv[i].NumOfEl; k++)
-				{
-					k1 = clulevarry[nlv].ClastArLv[i].NumsOfEl[k];
-					tmtxlev[nlv].jcolTmxLv[nnoze++] = jelist[k1][0];
-					if(idfs == 2) tmtxlev[nlv].jcolTmxLv[nnoze++] = jelist[k1][1];
-				}
-			}
-		}
+        inoze = nnoze = 0;
+        const int directions = clulevarry[nlv].nPoinSpheLv;
+        for (i=0; i<clulevarry[nlv].nClustSLv; ++i) {
+            const auto& cluster = clulevarry[nlv].ClastArLv[i];
+            const int width = cluster.NumOfDOFs;
+            idfs = cluster.NDOFsPeEl;
+            for (int direction=0; direction<directions; ++direction) {
+                tmtxlev[nlv].irowTmxLv[inoze++] = nnoze;
+                if (!nc_columns::compact || direction==0) {
+                    int* cols = tmtxlev[nlv].jcolTmxLv +
+                        (nc_columns::compact ? nnoze / directions : nnoze);
+                    int used = 0;
+                    for (k=0; k<cluster.NumOfEl; ++k) {
+                        k1 = cluster.NumsOfEl[k];
+                        cols[used++] = jelist[k1][0];
+                        if (idfs==2) cols[used++] = jelist[k1][1];
+                    }
+                    if (used!=width) NC_Error_Exit_0(NCout, "Invalid T cluster width");
+                }
+                nnoze += width;
+            }
+        }
 		tmtxlev[nlv].irowTmxLv[inoze] = nnoze;
 	} // end of loop NLV
 }
@@ -1821,7 +1829,7 @@ void NC_AllocateSmtxMLFMM
 		}
 
 		// create the address arrays of the S-matrix
-		smtxlev[nlv].jcolSmxLv = new int[smtxlev[nlv].nEntriesS];
+		smtxlev[nlv].jcolSmxLv = new int[nc_columns::compact ? numRowsOfCoefficientMatrix_ : smtxlev[nlv].nEntriesS];
 		smtxlev[nlv].irowSmxLv = new int[numRowsOfCoefficientMatrix_ + 1];
 
 		// compute the address arrays for the S-matrix
@@ -1832,8 +1840,13 @@ void NC_AllocateSmtxMLFMM
 			if(nuclusrow[i] >= 0)
 			{
 				kcol = clulevarry[nlv].nPoinSpheLv*nuclusrow[i];
-				for(j=0; j<clulevarry[nlv].nPoinSpheLv; j++)
-					smtxlev[nlv].jcolSmxLv[itr++] = kcol++;
+                if (nc_columns::compact) {
+                    smtxlev[nlv].jcolSmxLv[i] = kcol;
+                    itr += clulevarry[nlv].nPoinSpheLv;
+                } else {
+                    for (j=0; j<clulevarry[nlv].nPoinSpheLv; ++j)
+                        smtxlev[nlv].jcolSmxLv[itr++] = kcol++;
+                }
 			}
 		}
 		smtxlev[nlv].irowSmxLv[numRowsOfCoefficientMatrix_] = itr;

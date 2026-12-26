@@ -1,3 +1,4 @@
+#include "NC_ColumnLayout.h"
 // Modified for Mesh2HRTF-perf on 2026-10-12: sparse ILU and OpenMP
 // acceleration, with pressure-only HRTF postprocessing.
 // Original authorship is retained below. License: EUPL-1.2 (LICENSE.txt).
@@ -1146,7 +1147,7 @@ void NC_RHSvecTofMLFMM
 		for(i=0; i<numRowsOfCoefficientMatrix_; i++)
 		{	
 			for(j=smtxlev[ilv].irowSmxLv[i]; j<smtxlev[ilv].irowSmxLv[i+1]; j++) 
-				zrhs[i] += smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[smtxlev[ilv].jcolSmxLv[j]];
+				zrhs[i] += smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[nc_columns::s_column(smtxlev[ilv].jcolSmxLv, smtxlev[ilv].irowSmxLv, i, j)];
 		}
 	} // end of loop ILV
 }

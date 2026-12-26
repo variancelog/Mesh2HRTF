@@ -57,3 +57,25 @@ Run the lightweight resource/environment guard tests with:
 ```sh
 python3 -m unittest discover -s tests/performance -p test_benchmark.py
 ```
+
+### Multilevel columns
+
+Run the following check from the repository root, with an unused subdirectory
+on a volume with space for temporary builds and synthetic inputs.
+
+```sh
+python3 -B tests/performance/check_multilevel.py --work-dir "$TMPDIR/columns" --cxx g++
+```
+
+The direct multilevel path stores T columns once per cluster and S column
+bases once per row. Matrix values and row pointers still follow CSR order.
+Use a clean build with `OPTIM="-O2 -ffp-contract=off -DNUMCALC_COMPACT_TS=0"`
+to reproduce expanded columns. The test builds both modes, verifies column
+lookup on irregular and empty rows, and requires at least two populated levels
+on three synthetic problems. It compares convergence, pressure, velocity and
+the in-process storage estimator, with and without adaptive expansion.
+
+Regression builds explicitly disable contraction for both the upstream and
+candidate compilations. On arm64 with GCC 15 the unchanged versions could
+otherwise produce different last digits in CGS residuals. This option affects
+the test build only. The production Makefile still accepts user OPTIM flags.

@@ -1,3 +1,4 @@
+#include "NC_ColumnLayout.h"
 // Modified for Mesh2HRTF-perf on 2026-10-12: sparse ILU and OpenMP
 // acceleration, with pressure-only HRTF postprocessing.
 // Original authorship is retained below. License: EUPL-1.2 (LICENSE.txt).
@@ -1407,8 +1408,11 @@ for(i=0;i<clulevarry[ilv].nPoinSpheLv*clulevarry[ilv].nClustSLv;i++)
 #endif
  {
                     clulevarry[ilv].zwkT[i].set(0.0,0.0);
-                    for(j=tmtxlev[ilv].irowTmxLv[i];j<tmtxlev[ilv].irowTmxLv[i+1];j++)
-                        clulevarry[ilv].zwkT[i]+=tmtxlev[ilv].zTmxLv[j]*ztmp[tmtxlev[ilv].jcolTmxLv[j]];
+                    const auto& tm = tmtxlev[ilv];
+                    const int* cols = nc_columns::t_columns(tm.jcolTmxLv, tm.irowTmxLv,
+                                                           i, clulevarry[ilv].nPoinSpheLv);
+                    for(j=tm.irowTmxLv[i];j<tm.irowTmxLv[i+1];j++)
+                        clulevarry[ilv].zwkT[i]+=tmtxlev[ilv].zTmxLv[j]*ztmp[cols[j-tm.irowTmxLv[i]]];
                 }
 #ifdef MRADM_ENABLE_OMP
  mradm_phase.finish(); }
@@ -1475,7 +1479,7 @@ for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
                     for(j=smtxlev[ilv].irowSmxLv[i];j<smtxlev[ilv].irowSmxLv[i+1];j++)
-                        zresuvect[i]+=smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[smtxlev[ilv].jcolSmxLv[j]];
+                        zresuvect[i]+=smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[nc_columns::s_column(smtxlev[ilv].jcolSmxLv, smtxlev[ilv].irowSmxLv, i, j)];
                 }
 #ifdef MRADM_ENABLE_OMP
  mradm_phase.finish(); }

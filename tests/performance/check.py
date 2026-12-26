@@ -27,7 +27,7 @@ def run(command, cwd, log, **kwargs):
                        **kwargs)
 
 
-def build(source, destination, cxx, velocity=None):
+def build(source, destination, cxx, velocity=None, extra_flags=''):
     src = destination / "src"
     src.mkdir(parents=True)
     (destination / "bin").mkdir()
@@ -35,7 +35,7 @@ def build(source, destination, cxx, velocity=None):
         if path.suffix in (".cpp", ".h") or path.name == "Makefile":
             shutil.copy2(path, src / path.name)
     args = ["make", "-j4", "CC=" + cxx, "CXX=" + cxx,
-            "OPTIM=-O2 -DNDEBUG"]
+            "OPTIM=-O2 -DNDEBUG -ffp-contract=off " + extra_flags]
     if velocity is not None:
         args.append("EVALUATION_VELOCITY=" + str(velocity))
     run(args, src, destination / "build.log")
@@ -60,7 +60,7 @@ def check_ilu(reference, candidate, folder, cxx):
     folder.mkdir()
     src = reference / "src"
     renamed = folder / "main_renamed.o"
-    flags = ["-std=c++11", "-O2", "-DNDEBUG", "-fopenmp", "-I", str(src)]
+    flags = ["-std=c++11", "-O2", "-DNDEBUG", "-ffp-contract=off", "-fopenmp", "-I", str(src)]
     run([cxx, *flags, "-Dmain=numcalc_original_main", "-c",
          str(src / "NC_Main.cpp"), "-o", str(renamed)],
         folder, folder / "build-main.log")
@@ -120,9 +120,11 @@ def environment(threads):
                 OMP_PLACES="cores", OMP_WAIT_POLICY="PASSIVE")
 
 
-def sphere_case(folder, method, radius, beta, mixed=False, mirror=False, frequencies=(1000,)):
+def sphere_case(folder, method, radius, beta, mixed=False, mirror=False, frequencies=(1000,),
+                resolution=None, cluster_size=0.0):
     folder.mkdir(parents=True)
-    vertices, faces = mixed_mesh() if mixed else sphere_mesh()
+    mesh = mixed_mesh if mixed else sphere_mesh
+    vertices, faces = mesh() if resolution is None else mesh(resolution)
     directions, eval_faces = sphere_mesh(0)
     offset_xyz = np.array([.3, 0, 0]) if mirror else np.zeros(3)
     for name, nodes, elements, offset, element_offset, attribute in (
@@ -152,7 +154,7 @@ Pulsating sphere with additive complex admittance
 ## 1. Main Parameters I
 2 {len(faces)+len(eval_faces)} {len(vertices)+len(directions)} 0 {int(mirror)} 2 1 {method} 0
 ## 2. Main Parameters II
-0 0 0 0.0 -1 0 0
+0 0 0 {cluster_size} -1 0 0
 ## 3. Main Parameters III
 0 0 0 0
 ## 4. Main Parameters IV
