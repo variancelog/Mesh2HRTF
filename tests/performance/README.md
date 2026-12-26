@@ -127,3 +127,19 @@ in integer storage to equal exactly one 32-bit column per D coefficient.
 The translation probe exercises noncontiguous neighbours, empty rows,
 reflected source indices, offsets above INT_MAX and invalid counts.
 A clean rebuild is required after changing preprocessor options.
+
+### Paired matrix-vector rows
+
+The opt-in flag `NUMCALC_PAIR_ROWS` controls independent two-row products on
+the compact direct multilevel path. Use 0 to disable pairing (default), 1 to
+pair S, 2 to pair T, or 3 to pair both. T reuses the gathered vector entry
+only within a cluster. Each S row reads its own contiguous angular segment
+and starts from the existing output. Unpaired rows use the original loop.
+No pair crosses an OpenMP work partition. These operations need no additional
+matrix-sized buffers.
+
+Use the same compiler flags with `-ffp-contract=off` on both sides to check
+bitwise equivalence. Contraction can otherwise affect the last digits on
+platforms with FMA. The multilevel test runs all pairing combinations in
+serial and parallel, checks intermediate vectors and residuals against the
+unmodified baseline, and probes empty rows and group boundaries.

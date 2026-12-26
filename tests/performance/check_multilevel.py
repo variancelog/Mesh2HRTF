@@ -81,7 +81,7 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
             assert 0 < ints < csr_ints
         elif mode == "d":
             assert csr_ints - ints == sum(matrices["D"])
-        elif mode == "compact":
+        elif mode in ("compact", "pair-s", "pair-t", "pair-ts"):
             assert 0 < ints < ts_ints and ts_ints - ints == sum(matrices["D"])
         reports.append(dict(layout=mode, threads=threads, integer_units=ints,
                             levels=matrices, convergence=actual[1], **audit))
@@ -135,11 +135,15 @@ def main():
                         str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
                        check=True)
         subprocess.run([str(probe)], check=True)
-    for mode, ts, d in (("csr", 0, 0), ("ts", 1, 0), ("d", 0, 1), ("compact", 1, 1)):
-        flags = [f"-DNUMCALC_COMPACT_TS={ts}", f"-DNUMCALC_COMPACT_D={d}"]
-        for name in ("columns", "translation"):
+    modes = [("csr", 0, 0, 0), ("ts", 1, 0, 0), ("d", 0, 1, 0),
+             ("compact", 1, 1, 0), ("pair-s", 1, 1, 1), ("pair-t", 1, 1, 2),
+             ("pair-ts", 1, 1, 3)]
+    for mode, ts, d, pairing in modes:
+        flags = [f"-DNUMCALC_COMPACT_TS={ts}", f"-DNUMCALC_COMPACT_D={d}",
+                 f"-DNUMCALC_PAIR_ROWS={pairing}"]
+        for name in ("columns", "translation", "row_pairs"):
             probe = work / (name + "-" + mode)
-            subprocess.run([args.cxx, "-std=c++11", "-O2", *flags, "-I", str(SOURCE),
+            subprocess.run([args.cxx, "-std=c++11", "-O2", "-ffp-contract=off", *flags, "-I", str(SOURCE),
                             str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
                            check=True)
             subprocess.run([str(probe)], check=True)

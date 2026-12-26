@@ -1,3 +1,4 @@
+#include "NC_RowPairs.h"
 #include "NC_Offsets.h"
 #include "NC_TranslationLayout.h"
 // Modified for Mesh2HRTF-perf on 2026-10-12: sparse ILU and OpenMP
@@ -1404,11 +1405,17 @@ const auto mradm_span=mradm_balanced_rows(clulevarry[ilv].nPoinSpheLv*clulevarry
 #endif
 
 #ifdef MRADM_ENABLE_OMP
-for(i=mradm_span.first;i<mradm_span.second;i++)
+                const int t_end = mradm_span.second;
+                for (i=mradm_span.first; i<t_end; ++i)
 #else
-for(i=0;i<clulevarry[ilv].nPoinSpheLv*clulevarry[ilv].nClustSLv;i++)
+                const int t_end = clulevarry[ilv].nPoinSpheLv*clulevarry[ilv].nClustSLv;
+                for (i=0; i<t_end; ++i)
 #endif
- {
+                {
+                    if (nc_pairs::t(i,t_end,clulevarry[ilv].nPoinSpheLv,tmtxlev[ilv],ztmp,clulevarry[ilv].zwkT)) {
+                        ++i;
+                        continue;
+                    }
                     clulevarry[ilv].zwkT[i].set(0.0,0.0);
                     const auto& tm = tmtxlev[ilv];
                     const int* cols = nc_columns::t_columns(tm.jcolTmxLv, tm.irowTmxLv,
@@ -1478,11 +1485,17 @@ const auto mradm_span=mradm_balanced_rows(numRowsOfCoefficientMatrix_,smtxlev[il
 #endif
 
 #ifdef MRADM_ENABLE_OMP
-for(i=mradm_span.first;i<mradm_span.second;i++)
+                const int s_end = mradm_span.second;
+                for (i=mradm_span.first; i<s_end; ++i)
 #else
-for(i=0;i<numRowsOfCoefficientMatrix_;i++)
+                const int s_end = numRowsOfCoefficientMatrix_;
+                for (i=0; i<s_end; ++i)
 #endif
- {
+                {
+                    if (nc_pairs::s(i,s_end,smtxlev[ilv],clulevarry[ilv].zwkS,zresuvect)) {
+                        ++i;
+                        continue;
+                    }
                     for(NCOffset j=smtxlev[ilv].irowSmxLv[i];j<smtxlev[ilv].irowSmxLv[i+1];j++)
                         zresuvect[i]+=smtxlev[ilv].zSmxLv[j]*clulevarry[ilv].zwkS[nc_columns::s_column(smtxlev[ilv].jcolSmxLv, smtxlev[ilv].irowSmxLv, i, j)];
                 }
