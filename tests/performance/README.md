@@ -163,3 +163,21 @@ and `row_ilu_probe.cpp` verifies 224 small cases against an independent
 masked dense Crout loop, including triangular, disconnected, banded and
 nonsymmetric patterns and duplicate input indices. All bitwise comparisons
 use a common compiler and disable floating-point contraction.
+
+### Physical guesses for right-preconditioned solvers
+
+`NC_FrequencySeed.h` provides opt-in building blocks for a caller that owns
+a sequence of compatible physical solutions. It makes no file or network
+requests, and the NumCalc executable does not enable extrapolation by default.
+The caller must verify geometry, unknown ordering, source and boundary setup
+and keep all products at the target frequency.
+
+For one to three equally spaced lower frequencies, combine the solutions
+in descending frequency order using `weight`. Evaluate the new operator
+without applying the right preconditioner to that physical guess. The
+`residual` helper computes the initial scaled and original residuals with
+the unchanged RHS denominators. If either norm worsens or becomes nonfinite,
+it restores the cold residual. For an accepted guess, solve for a correction,
+apply the current right preconditioner to the correction only, and add the
+physical guess before the explicit final residual check. The frequency
+probe checks these steps with nontrivial scaling and a complex system.
