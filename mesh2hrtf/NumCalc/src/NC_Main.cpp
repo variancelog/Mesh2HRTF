@@ -1,3 +1,4 @@
+#include "NC_FarRows.h"
 #include "NC_ColumnLayout.h"
 /*===========================================================================*\
  *                                                                            *
@@ -539,7 +540,6 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
       int i,j;
       NCOffset nnonzers;
       Vector<bool> bneacluo(numOriginalClusters_);
-      Vector<int> nclufar(numOriginalClusters_);
       int neli, nelij, nori_clu, nlv;
 
 
@@ -676,39 +676,11 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	   ************************************************** */
 	for(nlv=0; nlv<numClusterLevels_; nlv++) {
 	  nnonzers = 0;
-	  // compute the relevant far clusters for the current level
-	  if(nlv == 0) {// the TRUNK level
-	    for(i=0; i<clulevarry[nlv].nClustOLv; i++) {
-	      nclufar[i] = clulevarry[nlv].ClastArLv[i].NumFarClus;
-            }
-	  }
-	  else {// the BRANCH and LEAF levels
-            int nlf = nlv-1, ifa, jfa, jself;
-            int ncluof = clulevarry[nlf].nClustOLv,
-	      nclusf = clulevarry[nlf].nClustSLv;
-            Matrix<bool> ifnear(ncluof, nclusf, false);
-	    for(i=0; i<ncluof; i++) {
-	      for(j=0; j<clulevarry[nlf].ClastArLv[i].NumNeaClus; j++)
-		ifnear(i, clulevarry[nlf].ClastArLv[i].NumsNeaClus[j]) = true;
-	    }
-	    for(i=0; i<clulevarry[nlv].nClustOLv; i++) {
-	      ifa = clulevarry[nlv].ClastArLv[i].nuFather;
-	      nclufar[i] = 0;
-	      for(j=0; j<clulevarry[nlv].ClastArLv[i].NumFarClus; j++)
-                {
-		  jself = clulevarry[nlv].ClastArLv[i].NumsFarClus[j];
-		  jfa = clulevarry[nlv].ClastArLv[jself].nuFather;
-		  if(ifnear(ifa, jfa))
-		    nclufar[i]++;
-                }
-            }
-	  } // end of ELSE
-
-	  for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-	    nnonzers += NCOffset(nclufar[i]) * clulevarry[nlv].nPoinSpheLv;
-	  // nnonzers *= clulevarry[nlv].nPoinSpheLv;
-
-	  nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(clulevarry[nlv].nClustOLv)*clulevarry[nlv].nPoinSpheLv));
+          nc_tree::interactions(clulevarry, nlv, [&](int, const std::vector<int>& row) {
+              nnonzers = nc_index::add(nnonzers, nc_index::product(row.size(),
+                                      clulevarry[nlv].nPoinSpheLv));
+          });
+          nint = nc_index::add(nint, nc_index::csr(nnonzers, NCOffset(clulevarry[nlv].nClustOLv)*clulevarry[nlv].nPoinSpheLv));
 	  ncmplx = nc_index::add(ncmplx, nnonzers);
 
 	  cout << "D Matrix level " << nlv << ": " << nnonzers << "\n";

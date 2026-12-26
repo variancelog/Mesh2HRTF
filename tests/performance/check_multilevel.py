@@ -55,11 +55,12 @@ def main():
     work = args.work_dir.resolve()
     work.mkdir(parents=True)
     binaries = []
-    offsets = work / "offsets"
-    subprocess.run([args.cxx, "-std=c++11", "-O2", "-I", str(SOURCE),
-                    str(Path(__file__).with_name("offsets_probe.cpp")), "-o", str(offsets)],
-                   check=True)
-    subprocess.run([str(offsets)], check=True)
+    for name in ("offsets", "cluster"):
+        probe = work / name
+        subprocess.run([args.cxx, "-std=c++11", "-O2", "-I", str(SOURCE),
+                        str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],
+                       check=True)
+        subprocess.run([str(probe)], check=True)
     for mode, compact in (("csr", 0), ("compact", 1)):
         flag = f"-DNUMCALC_COMPACT_TS={compact}"
         probe = work / ("probe-" + mode)

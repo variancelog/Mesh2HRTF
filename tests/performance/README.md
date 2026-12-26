@@ -93,3 +93,11 @@ the signed 32-bit boundary, invalid vector dimensions, large CSR offsets
 and byte overflow. Rebuild every translation unit after changing the
 row-pointer ABI. The ILU probe builds independent reference and candidate
 executables with their own headers and globals.
+
+The direct multilevel traversal stores near lists and generates the D
+interaction rows from the children of near parents, in ascending column
+order. It does not materialize a dense cluster-pair mask or retain the
+complementary lists of all far clusters. Single-level FMM still uses its
+original far lists. The same row generator drives the RAM estimate and D
+assembly. The cluster probe checks it against 80 dense synthetic graphs
+including empty interaction rows and noncontiguous children.

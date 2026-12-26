@@ -1,3 +1,4 @@
+#include "NC_FarRows.h"
 #include <vector>
 #include <algorithm>
 #include "NC_ColumnLayout.h"
@@ -52,7 +53,7 @@ void NC_CancelSmallClusters(Vector<int>&, Vector<int>&,  int&,  int&);
 
 
 double ClusEdgL1;
-int n_Pair_NeaF[10], // number of cluster pairs located in the frequncy near field
+NCOffset n_Pair_NeaF[10], // number of cluster pairs located in the frequncy near field
 	n_Pair_FarD[10]; // number of cluster pairs located in the far field
 
 
@@ -73,7 +74,8 @@ int NC_DeclareArrays
 		thresholFMM1 = 1.0; // threshold of (wave length / diameter of BE mesh) for SLFMBEM
 	int Max_Dofs_TBEM = 20000, // maximum number of unknowns for traditional BEM
 		Max_Dofs_FMM1 = 50000; // maximum number of unknowns for single level FMM
-	int idifcomtyp = 1, i, npair_ne_sum = 1;
+	int idifcomtyp = 1, i;
+    NCOffset npair_ne_sum = 1;
 	static int imultipori, nlevmlfmori;
 
 	// initialize the parameters to be computed
@@ -1064,43 +1066,17 @@ LbclustAray2: continue;
 	// define the near and far field clusters
 	if(numReflectionsOfElements_ == 1)
 	{
-		Matrix<bool> ifarclus(num_clus, num_clus, false);
-		for(i=0; i<num_clus; i++) for(j=0; j<i; j++)
-		{
-			dispo = Dispoi_dim3_(clulevarry[nu_lev].ClastArLv[i].CoorCent,
-				clulevarry[nu_lev].ClastArLv[j].CoorCent);
-
-			wk0 = clulevarry[nu_lev].ClastArLv[i].RadiClus +
-				clulevarry[nu_lev].ClastArLv[j].RadiClus;
-
-			if(dispo > farFieldClusterFactor_*wk0) {
-				if(dispo > minClusterDistance_) {
-					ifarclus(j, i) = ifarclus(i, j) = true;
-				} else {
-					n_Pair_NeaF[nu_lev]++;
-				}
-				n_Pair_FarD[nu_lev]++;
-			}
-		}
-
-		int nnea, nfar;
-		for(i=0; i<num_clus; i++)
-		{
-			clulevarry[nu_lev].ClastArLv[i].NumNeaClus =
-				clulevarry[nu_lev].ClastArLv[i].NumFarClus = 0;
-			for(j=0; j<num_clus; j++)
-				if(ifarclus(i, j)) clulevarry[nu_lev].ClastArLv[i].NumFarClus++;
-				else clulevarry[nu_lev].ClastArLv[i].NumNeaClus++;
-
-			clulevarry[nu_lev].ClastArLv[i].NumsNeaClus =
-				new int[clulevarry[nu_lev].ClastArLv[i].NumNeaClus];
-			clulevarry[nu_lev].ClastArLv[i].NumsFarClus =
-				new int[clulevarry[nu_lev].ClastArLv[i].NumFarClus];
-			nnea = nfar = 0;
-			for(j=0; j<num_clus; j++) if(ifarclus(i, j))
-				clulevarry[nu_lev].ClastArLv[i].NumsFarClus[nfar++] = j;
-			else clulevarry[nu_lev].ClastArLv[i].NumsNeaClus[nnea++] = j;
-		}
+        auto* clusters = clulevarry[nu_lev].ClastArLv;
+        nc_tree::build_near(clusters, num_clus, [&](int a, int b) {
+            const double r = Dispoi_dim3_(clusters[a].CoorCent, clusters[b].CoorCent);
+            const double radii = clusters[a].RadiClus + clusters[b].RadiClus;
+            if (r > farFieldClusterFactor_*radii) {
+                ++n_Pair_FarD[nu_lev];
+                if (r > minClusterDistance_) return true;
+                ++n_Pair_NeaF[nu_lev];
+            }
+            return false;
+        });
 	} // end of NREFL == 1
 
 	// create reflection informations
@@ -1407,42 +1383,17 @@ void NC_ClusterReflectionsAtLevelMLFMM
 
 	// compute the far and near field clusters of each cluster
 	int nclusLev = clulevarry[nu_lev].nClustSLv;
-	Matrix<bool> ifarclus(nclusLev, nclusLev, false);
-
-	for(i=0; i<nclusLev; i++) for(j=0; j<i; j++)
-	{
-		dispo = Dispoi_dim3_(clulevarry[nu_lev].ClastArLv[i].CoorCent,
-			clulevarry[nu_lev].ClastArLv[j].CoorCent);
-		wk0 = clulevarry[nu_lev].ClastArLv[i].RadiClus +
-			clulevarry[nu_lev].ClastArLv[j].RadiClus;
-
-		if(dispo > farFieldClusterFactor_*wk0) {
-			if(dispo > minClusterDistance_) {
-				ifarclus(j, i) = ifarclus(i, j) = true;
-			} else {
-				n_Pair_NeaF[nu_lev]++;
-			}
-			n_Pair_FarD[nu_lev]++;
-		}
-	}
-
-	int nnea, nfar;
-	for(i=0; i<nclusLev; i++)
-	{
-		clulevarry[nu_lev].ClastArLv[i].NumNeaClus =
-			clulevarry[nu_lev].ClastArLv[i].NumFarClus = 0;
-		for(j=0; j<nclusLev; j++)
-			if(ifarclus(i, j)) clulevarry[nu_lev].ClastArLv[i].NumFarClus++;
-			else clulevarry[nu_lev].ClastArLv[i].NumNeaClus++;
-
-		clulevarry[nu_lev].ClastArLv[i].NumsNeaClus = new int[clulevarry[nu_lev].ClastArLv[i].NumNeaClus];
-		clulevarry[nu_lev].ClastArLv[i].NumsFarClus = new int[clulevarry[nu_lev].ClastArLv[i].NumFarClus];
-		nnea = nfar = 0;
-		for(j=0; j<nclusLev; j++)
-			if(ifarclus(i, j)) clulevarry[nu_lev].ClastArLv[i].NumsFarClus[nfar++] = j;
-			else clulevarry[nu_lev].ClastArLv[i].NumsNeaClus[nnea++] = j;
-	}
-
+    auto* clusters = clulevarry[nu_lev].ClastArLv;
+    nc_tree::build_near(clusters, nclusLev, [&](int a, int b) {
+        const double r = Dispoi_dim3_(clusters[a].CoorCent, clusters[b].CoorCent);
+        const double radii = clusters[a].RadiClus + clusters[b].RadiClus;
+        if (r > farFieldClusterFactor_*radii) {
+            ++n_Pair_FarD[nu_lev];
+            if (r > minClusterDistance_) return true;
+            ++n_Pair_NeaF[nu_lev];
+        }
+        return false;
+    });
 
 	// register the father-son relation
 	if(nu_lev > 0)
@@ -1723,65 +1674,19 @@ void NC_AllocateDmtxMLFMM
     int i, j, k, irowd, nlv, nrosdmtx;
     NCOffset nnze, nnonzerdmtx;
 
-    Vector<int> nclufar(numOriginalClusters_);
-    Matrix<int> nuclfar(numOriginalClusters_, numOriginalReflectedClusters_);
-
-    // loop over levels
     maxRowNumberD_ = 0;
     for(nlv=0; nlv<numClusterLevels_; nlv++)
     {
-        // compute the relevant far clusters for the current level
-        if(nlv == 0) // the TRUNK level
-        {
-            for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-            {
-                nclufar[i] = clulevarry[nlv].ClastArLv[i].NumFarClus;
-                for(j=0; j<nclufar[i]; j++)
-                    nuclfar(i,j) = clulevarry[nlv].ClastArLv[i].NumsFarClus[j];
-            }
-        }
-        else // the BRANCH and LEAF levels
-        {
-            int nlf = nlv-1, ifa, jfa, jself;
-            int ncluof = clulevarry[nlf].nClustOLv,
-            nclusf = clulevarry[nlf].nClustSLv;
-            Matrix<bool> ifnear(ncluof, nclusf, false);
-
-            for(i=0; i<ncluof; i++)
-            {
-                for(j=0; j<clulevarry[nlf].ClastArLv[i].NumNeaClus; j++)
-                    ifnear(i, clulevarry[nlf].ClastArLv[i].NumsNeaClus[j]) = true;
-            }
-
-            for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-            {
-                ifa = clulevarry[nlv].ClastArLv[i].nuFather;
-                nclufar[i] = 0;
-                for(j=0; j<clulevarry[nlv].ClastArLv[i].NumFarClus; j++)
-                {
-                    jself = clulevarry[nlv].ClastArLv[i].NumsFarClus[j];
-                    jfa = clulevarry[nlv].ClastArLv[jself].nuFather;
-
-                    if(ifnear(ifa, jfa))
-                    {
-                        nuclfar(i, nclufar[i]++) = jself;
-                    }
-                }
-            }
-        } // end of ELSE
-
-        for(i=0; i<clulevarry[nlv].nClustOLv; i++)
-        {
-            clulevarry[nlv].ClastArLv[i].NumFanClus = nclufar[i];
-
-            clulevarry[nlv].ClastArLv[i].NumsFanClus = new int[nclufar[i]];
-            for(j=0; j<nclufar[i]; j++)
-                clulevarry[nlv].ClastArLv[i].NumsFanClus[j] = nuclfar(i, j);
-        }
+        nc_tree::interactions(clulevarry, nlv, [&](int target, const std::vector<int>& row) {
+            auto& cluster = clulevarry[nlv].ClastArLv[target];
+            cluster.NumFanClus = nc_index::dimension(row.size());
+            cluster.NumsFanClus = new int[row.size()];
+            std::copy(row.begin(), row.end(), cluster.NumsFanClus);
+        });
 
         nrosdmtx = nc_index::dimension(nc_index::product(clulevarry[nlv].nClustOLv, clulevarry[nlv].nPoinSpheLv));
         nnonzerdmtx = 0;
-        for(i=0; i<clulevarry[nlv].nClustOLv; i++) nnonzerdmtx += nclufar[i];
+        for(i=0; i<clulevarry[nlv].nClustOLv; i++) nnonzerdmtx += clulevarry[nlv].ClastArLv[i].NumFanClus;
         nnonzerdmtx = nc_index::entries(nc_index::product(nnonzerdmtx, clulevarry[nlv].nPoinSpheLv));
 
         dmtxlev[nlv].jcolDmxLv = new int[nnonzerdmtx];
@@ -1794,9 +1699,9 @@ void NC_AllocateDmtxMLFMM
             for(k=0; k<clulevarry[nlv].nPoinSpheLv; k++)
             {
                 dmtxlev[nlv].irowDmxLv[irowd++] =  nnze;
-                for(j=0; j<nclufar[i]; j++)
+                for(j=0; j<clulevarry[nlv].ClastArLv[i].NumFanClus; j++)
                     dmtxlev[nlv].jcolDmxLv[nnze++] =
-                    nuclfar(i,j)*clulevarry[nlv].nPoinSpheLv + k;
+                    clulevarry[nlv].ClastArLv[i].NumsFanClus[j]*clulevarry[nlv].nPoinSpheLv + k;
             }
         }
 
