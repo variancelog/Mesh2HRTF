@@ -58,7 +58,7 @@ def export_reference(destination, revision=BASE):
     return destination
 
 
-def check_ilu(reference, candidate, folder, cxx):
+def check_ilu(reference, candidate, folder, cxx, candidate_flags=""):
     folder.mkdir()
     binaries = {}
     # Build the probe with the matching globals, row-pointer width and
@@ -67,6 +67,8 @@ def check_ilu(reference, candidate, folder, cxx):
         src = build_dir / "src"
         renamed = folder / (name + "-main.o")
         flags = ["-std=c++11", "-O2", "-DNDEBUG", "-ffp-contract=off", "-fopenmp", "-I", str(src)]
+        if name == "candidate":
+            flags.extend(candidate_flags.split())
         run([cxx, *flags, "-Dmain=numcalc_original_main", "-c",
              str(src / "NC_Main.cpp"), "-o", str(renamed)],
             folder, folder / (name + "-main.log"))
@@ -292,6 +294,7 @@ def main():
     parser.add_argument("--reference-source", type=Path)
     parser.add_argument("--cxx", default="g++")
     parser.add_argument("--row-ilu", action="store_true")
+    parser.add_argument("--compact-near", action="store_true")
     parser.add_argument("--pair-rows", type=int, choices=(0,1,2,3), default=0)
     parser.add_argument("--threads", nargs="+", type=int, default=[1, 8])
     args = parser.parse_args()
@@ -303,17 +306,18 @@ def main():
                  export_reference(work / "reference-source"))
     binaries = {"reference": build(reference, work / "reference", args.cxx)}
     candidate_flags = (f"-DNUMCALC_ROW_ILU={int(args.row_ilu)} "
+                       f"-DNUMCALC_COMPACT_N={int(args.compact_near)} "
                        f"-DNUMCALC_PAIR_ROWS={args.pair_rows}")
     for name, velocity in (("pressure", 0), ("velocity", 1)):
         binaries[name] = build(SOURCE, work / name, args.cxx, velocity, candidate_flags)
-    ilu = check_ilu(work / "reference", work / "pressure", work / "ilu", args.cxx)
+    ilu = check_ilu(work / "reference", work / "pressure", work / "ilu", args.cxx, candidate_flags)
     spheres = check_spheres(binaries, work, args.threads)
     extended = check_extended(binaries, work, args.threads)
     check_cleanup(work)
     report = {"passed": True, "reference_commit": BASE, "candidate_flags": candidate_flags,
               "compiler": subprocess.check_output([args.cxx, "--version"], text=True).splitlines()[0],
               "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                                for p in sorted(SOURCE.glob("NC_*.cpp"))},
+                                for p in sorted(SOURCE.glob("NC_*")) if p.suffix in (".cpp", ".h")},
               "ilu": ilu, "spheres": spheres, "extended": extended,
               "pressure_only_cleanup": True}
     (work / "report.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -1783,10 +1783,6 @@ void NC_AllocateNmtx
     }
 
 
-    jcolnea = new int[nc_index::entries(numNonZeroEntries_)];
-    irownea = new NCOffset[nc_index::dimension(numRowsOfCoefficientMatrix_) + 1];
-    NCOffset ijk;
-
     // compute the bool variable indicating if the T-vector should be computed
     boolComputeTVector_ = false;
     for(i=0; i<numOriginalReflectedClusters_; i++)
@@ -1826,25 +1822,9 @@ void NC_AllocateNmtx
             }
         }
     }
-    ijk = 0;
-    for (i=0; i<numRowsOfCoefficientMatrix_; ++i) {
-        irownea[i] = ijk;
-        if (owner[i]<0) NC_Error_Exit_0(NCout, "Missing near field row owner");
-        for (int col : neighbours[owner[i]]) {
-            const auto& block = ClustArray[col];
-            if (ijk+block.NumOfDOFs > numNonZeroEntries_)
-                NC_Error_Exit_0(NCout, "Near field block exceeds allocation");
-            for (k=0; k<block.NumOfEl; ++k) {
-                const int el = block.NumsOfEl[k];
-                for (int dof=0; dof<block.NDOFsPeEl; ++dof)
-                    jcolnea[ijk++] = jelist[el][dof];
-            }
-        }
-    }
-    irownea[i] = ijk;
-
-    if(ijk != numNonZeroEntries_)
-        NC_Error_Exit_0(NCout, "Near field nonzero count mismatch");
+    nc_near::build(numNonZeroEntries_,owner,neighbours,ClustArray,
+                   [](int el,int dof) {return jelist[el][dof];},
+                   nc_near::compact && methodFMM_==3,irownea,jcolnea,nearColumnStarts);
 }
 
 // check the generated clusters, see if each boundary elements is included by the clusters just once
@@ -1968,6 +1948,8 @@ void NC_DeleteArrays(const int& imultpol, const int& nlevmlfm, const int& ifdelN
 	if(imultpol) // FMBEM
 	{
 		delete [] jcolnea;
+		delete [] nearColumnStarts;
+		nearColumnStarts = nullptr;
 		delete [] irownea;
 	}
 

@@ -1,4 +1,5 @@
 #include "NC_Offsets.h"
+#include "NC_NearColumns.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Arrays.h                                               *
@@ -100,6 +101,7 @@ extern double **frqcurv,  // frequencies corresponding to each point of each cur
 
 extern ElCluster *clustarry; // array of clusters of boundary elements
 extern IpCluster *ipcluarry; // array of clusters of internal points
+extern NCOffset *nearColumnStarts; // null when near columns use full CSR
 extern int *jcolnea;      // column number of each nonzero of the near field matrix
 extern NCOffset *irownea;      // number of the first nonzero of each row of the near field
                           // matrix

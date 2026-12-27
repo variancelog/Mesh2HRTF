@@ -181,3 +181,23 @@ it restores the cold residual. For an accepted guess, solve for a correction,
 apply the current right preconditioner to the correction only, and add the
 physical guess before the explicit final residual check. The frequency
 probe checks these steps with nontrivial scaling and a complex system.
+
+### Shared near-field column patterns
+
+Build with `NUMCALC_COMPACT_N=1` to keep one list of near column IDs per
+original target cluster for direct multilevel FMM. Each coefficient row
+retains its original 64-bit CSR offset, plus a separate 64-bit start in
+the column table. The integer storage change is the number of shared IDs
+plus twice the number of rows minus the original near entry count, in
+32-bit units. The default is 0. Single-level FMM uses full CSR in either
+build. Use clean builds whenever changing flags.
+
+The builder follows the explicit owner for each row. Equal lengths or
+adjacent rows do not imply equal column lists. Assembly, matrix-vector
+products, symbolic selection and both numeric ILU implementations use the
+same column lookup. The independent probe checks nonconsecutive rows,
+distinct patterns of equal length, empty rows, multiple degrees of freedom,
+large coefficient offsets and malformed input. The multilevel suite checks
+the reported storage change, full-precision products and repeated solves
+with both ILU implementations. Add `--compact-near` to `check.py` to test
+the option with the main regression suite.

@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
-#include "NC_Offsets.h"
+#include "NC_NearColumns.h"
 
 #ifndef NUMCALC_ROW_ILU
 #define NUMCALC_ROW_ILU 0
@@ -21,7 +21,8 @@ template<class Value>
 void gather(int n, const std::vector<int>& rows, const std::vector<int>& cols,
             const int* lower, const int* upper, const int* upper_rows,
             Value* l, Value* u, int* destination, bool dense,
-            const NCOffset* near_rows, const int* near_cols, const Value* a) {
+            const NCOffset* near_rows, const int* near_cols, const Value* a,
+            const NCOffset* column_base = nullptr) {
     std::vector<int> next(upper, upper+n);
     std::vector<NCOffset> position(dense ? 0 : n, -1);
     for (int i=0; i<n; ++i) {
@@ -29,7 +30,7 @@ void gather(int n, const std::vector<int>& rows, const std::vector<int>& cols,
             // Duplicate source columns retain their first coefficient.
             const NCOffset start = near_rows[i];
             for (NCOffset p=start; p<near_rows[i+1]; ++p) {
-                const int j = near_cols[p];
+                const int j = nc_near::column(near_cols,column_base,near_rows,i,p);
                 if (position[j] < start) position[j] = p;
             }
         }

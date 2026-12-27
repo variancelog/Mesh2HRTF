@@ -82,6 +82,14 @@ def compare(work, binaries, name, hz, edge, mixed, mirror, adaptive):
             assert 0 < ints < csr_ints
         elif mode == "d":
             assert csr_ints - ints == sum(matrices["D"])
+        elif mode.startswith("near"):
+            rows = int(re.search(r"Number of equations = (\d+)", output)[1])
+            scratch = rows if mode.endswith("ilu") else 0
+            unique = int(re.search(r"Near column IDs: (\d+)", estimate)[1])
+            nnz = int(re.search(r"Nearfield (\d+)", estimate)[1])
+            assert 0 < unique < nnz
+            assert ts_ints - ints + scratch == sum(matrices["D"]) + nnz - unique - 2*rows
+            assert complexes == csr_complex + scratch
         elif mode in ("compact", "pair-s", "pair-t", "pair-ts", "row-ilu", "paired-ilu"):
             scratch = (int(re.search(r"Number of equations = (\d+)", output)[1])
                        if mode.endswith("ilu") else 0)
@@ -141,11 +149,13 @@ def main():
         subprocess.run([str(probe)], check=True)
     modes = [("csr", 0, 0, 0), ("ts", 1, 0, 0), ("d", 0, 1, 0),
              ("compact", 1, 1, 0), ("pair-s", 1, 1, 1), ("pair-t", 1, 1, 2),
-             ("pair-ts", 1, 1, 3), ("row-ilu", 1, 1, 0), ("paired-ilu", 1, 1, 3)]
+             ("pair-ts", 1, 1, 3), ("row-ilu", 1, 1, 0), ("paired-ilu", 1, 1, 3),
+             ("near", 1, 1, 0), ("near-paired-ilu", 1, 1, 3)]
     for mode, ts, d, pairing in modes:
         flags = [f"-DNUMCALC_COMPACT_TS={ts}", f"-DNUMCALC_COMPACT_D={d}",
+                 f"-DNUMCALC_COMPACT_N={int(mode.startswith('near'))}",
                  f"-DNUMCALC_PAIR_ROWS={pairing}", f"-DNUMCALC_ROW_ILU={int(mode.endswith('ilu'))}"]
-        for name in ("columns", "translation", "row_pairs"):
+        for name in ("columns", "translation", "row_pairs", "near_columns"):
             probe = work / (name + "-" + mode)
             subprocess.run([args.cxx, "-std=c++11", "-O2", "-ffp-contract=off", *flags, "-I", str(SOURCE),
                             str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],

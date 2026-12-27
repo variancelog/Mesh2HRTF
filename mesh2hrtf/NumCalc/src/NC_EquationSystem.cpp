@@ -1441,7 +1441,7 @@ void NC_SearchAddressNforFMM
     strout += c;
     
     iadr = -1;
-    for(NCOffset i=irownea[nrow]; i<irownea[nrow + 1]; i++) if(jcolnea[i] == ncol)
+    for(NCOffset i=irownea[nrow]; i<irownea[nrow + 1]; i++) if(nc_near::column(jcolnea,nearColumnStarts,irownea,nrow,i) == ncol)
     {
         iadr = i;
         break;

@@ -1364,7 +1364,7 @@ for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
                 zresuvect[i].set(0.0,0.0);
-                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
+                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[nc_near::column(jcolnea,nearColumnStarts,irownea,i,j)];
                 for(NCOffset j=irowsmtx[i];j<irowsmtx[i+1];j++)zresuvect[i]+=zsmtx[j]*zvc_d[jcolsmtx[j]];
             }
 #ifdef MRADM_ENABLE_OMP
@@ -1393,7 +1393,7 @@ for(i=0;i<numRowsOfCoefficientMatrix_;i++)
 #endif
  {
                 zresuvect[i].set(0.0,0.0);
-                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[jcolnea[j]];
+                for(NCOffset j=irownea[i];j<irownea[i+1];j++)zresuvect[i]+=zcoefl[j]*ztmp[nc_near::column(jcolnea,nearColumnStarts,irownea,i,j)];
             }
 #ifdef MRADM_ENABLE_OMP
  mradm_phase.finish(); }
@@ -1638,7 +1638,7 @@ void NC_IncompleteLUDecomposition
 			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++)
 			{
 				zcoefl[j] *= dwk;
-				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i) n_trues++;
+				if(zcoefl[j].norm() > threshfac || nc_near::column(jcolnea,nearColumnStarts,irownea,i,j) == i) n_trues++;
 			}
 			for(NCOffset j=irowsmtx[i]; j<irowsmtx[i + 1]; j++) zsmtx[j] *= dwk;
 			zrhs[i] *= dwk;
@@ -1654,7 +1654,7 @@ void NC_IncompleteLUDecomposition
 			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++)
 			{
 				zcoefl[j] *= dwk;
-				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i) n_trues++;
+				if(zcoefl[j].norm() > threshfac || nc_near::column(jcolnea,nearColumnStarts,irownea,i,j) == i) n_trues++;
 			}
 
 			for(ilv=0; ilv<numClusterLevels_; ilv++)
@@ -1697,8 +1697,8 @@ void NC_IncompleteLUDecomposition
 			nrow_tru[i] = kl;
 			for(NCOffset j=irownea[i]; j<irownea[i + 1]; j++) // loop over nonzeros of the row
 			{
-				if(zcoefl[j].norm() > threshfac || jcolnea[j] == i)
-					jcol_tru[kl++] = jcolnea[j];
+				if(zcoefl[j].norm() > threshfac || nc_near::column(jcolnea,nearColumnStarts,irownea,i,j) == i)
+					jcol_tru[kl++] = nc_near::column(jcolnea,nearColumnStarts,irownea,i,j);
 			}
 		}
 		nrow_tru[numRowsOfCoefficientMatrix_] = kl;
@@ -1765,7 +1765,7 @@ void NC_IncompleteLUDecomposition
     nc_ilu::gather(numRowsOfCoefficientMatrix_, sorted_rows, sorted_columns,
                    nL_firnu, nU_firnu, nU_rownu, zL_incom, zU_incom,
                    &jcol_tru[0], methodFMM_==0, methodFMM_ ? irownea : nullptr,
-                   methodFMM_ ? jcolnea : nullptr, zcoefl);
+                   methodFMM_ ? jcolnea : nullptr, zcoefl, methodFMM_ ? nearColumnStarts : nullptr);
     mradm_ilu_phase("value_gather");
     nc_ilu::factor(numRowsOfCoefficientMatrix_, sorted_rows, sorted_columns,
                    nL_firnu, zL_incom, zU_incom, &jcol_tru[0]);
@@ -1778,7 +1778,7 @@ void NC_IncompleteLUDecomposition
     }else{
         std::vector<NCOffset> position(numRowsOfCoefficientMatrix_,-1);
         for(i=0;i<numRowsOfCoefficientMatrix_;++i){
-            for(NCOffset k=irownea[i];k<irownea[i+1];++k)if(position[jcolnea[k]]<0)position[jcolnea[k]]=k;
+            for(NCOffset k=irownea[i];k<irownea[i+1];++k)if(position[nc_near::column(jcolnea,nearColumnStarts,irownea,i,k)]<0)position[nc_near::column(jcolnea,nearColumnStarts,irownea,i,k)]=k;
             for(j=nL_firnu[i];j<nL_firnu[i+1];++j){
                 const NCOffset k=position[nL_colnu[j]];
                 if(k<0)NC_Error_Exit_0(NCout,"Missing lower entry in sparse ILU pattern");
@@ -1791,7 +1791,7 @@ void NC_IncompleteLUDecomposition
                 if(found==end||*found!=i||position[col]<0)NC_Error_Exit_0(NCout,"Missing upper entry in sparse ILU pattern");
                 zU_incom[found-nU_rownu]=zcoefl[position[col]];
             }
-            for(NCOffset k=irownea[i];k<irownea[i+1];++k)position[jcolnea[k]]=-1;
+            for(NCOffset k=irownea[i];k<irownea[i+1];++k)position[nc_near::column(jcolnea,nearColumnStarts,irownea,i,k)]=-1;
         }
     }
 

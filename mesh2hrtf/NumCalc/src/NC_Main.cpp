@@ -120,6 +120,7 @@ int **ibvcurv, *nucurv, *npcurv;
 double **frqcurv, **faccurv;
 ElCluster *clustarry;
 IpCluster *ipcluarry;
+NCOffset *nearColumnStarts = nullptr;
 int *jcolnea;
 NCOffset *irownea;
 int *jcoltmtx;
@@ -545,6 +546,7 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 
 
       ncmplx = numRowsOfCoefficientMatrix_; // for zrhs
+      NCOffset near_unique = 0;
       switch( methodFMM_ ) {
       case 0: // TBEM
 	cout << "TBEM: \n";
@@ -646,13 +648,15 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
 	  for(j=0; j<numOriginalClusters_; j++)
 	    if(bneacluo[j])
 	      nelij += ClustArray[j].NumOfDOFs;
-	  nnonzers += NCOffset(neli)*nelij;
+	  if (neli>0) near_unique = nc_index::add(near_unique,nelij);
+          nnonzers += NCOffset(neli)*nelij;
 	}
 
-	nint = nc_index::add(nint, nc_index::csr(nnonzers, numRowsOfCoefficientMatrix_));
+	nint = nc_index::add(nint, nc_near::index_units(nnonzers, near_unique, numRowsOfCoefficientMatrix_));
 	ncmplx = nc_index::add(ncmplx, nnonzers);
 
-	cout << "MLFMM: \n";
+	if (nc_near::compact) cout << "Near column IDs: " << near_unique << "\n";
+        cout << "MLFMM: \n";
 	cout << "Nearfield " << nnonzers << "\n";
 
 	/* *************************************************
