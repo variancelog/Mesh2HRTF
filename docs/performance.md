@@ -2,10 +2,48 @@
 
 This fork contains NumCalc performance work based on Mesh2HRTF **v1.3.0**, commit
 [`e45d0436a6fbeca3db13828cbae23ca109225be3`](https://github.com/Any2HRTF/Mesh2HRTF/commit/e45d0436a6fbeca3db13828cbae23ca109225be3).
-The changes are dated **2026-10-12**. The original [EUPL-1.2 license](../LICENSE.txt),
+The first changes date to **2026-10-12**. The original [EUPL-1.2 license](../LICENSE.txt),
 source authorship notices, references, and upstream history are retained.
 
-## Changes
+## Current direct multilevel solver
+
+The direct multilevel path checks sparse coefficient counts and row offsets
+in 64 bits. Column IDs, vector dimensions and selected ILU indices retain
+their own signed 32-bit limits. An oversized dimension can still fail even
+if the coefficient count fits in 64 bits. Check the input with
+`NumCalc -istart 1 -iend 1 -estimate_ram` before solving. Leave space beyond
+the matrix storage estimate for solver work vectors, the mesh and runtime.
+
+| Compiler definition | Default | Effect |
+|---|---|---|
+| `NUMCALC_COMPACT_TS` | 1 | Store T columns by cluster and S bases by row. |
+| `NUMCALC_COMPACT_D` | Same as `NUMCALC_COMPACT_TS` | Reuse source-cluster lists and angular indices. |
+| `NUMCALC_COMPACT_N` | 0 | Share near-field column patterns by explicit target owner. |
+| `NUMCALC_PAIR_ROWS` | 0 | Interleave independent compact rows. Use 1 for S, 2 for T or 3 for both. |
+| `NUMCALC_ROW_ILU` | 0 | Gather and factor the selected pattern by row. |
+
+A clean build is necessary when changing these flags. To test all three
+optional paths in a disposable build tree, run the following at its root.
+
+```sh
+make -C mesh2hrtf/NumCalc/src clean
+make -C mesh2hrtf/NumCalc/src -j4 \
+  OPTIM="-O2 -ffp-contract=off -DNUMCALC_COMPACT_N=1 -DNUMCALC_PAIR_ROWS=3 -DNUMCALC_ROW_ILU=1"
+```
+
+For the expanded column control set both `NUMCALC_COMPACT_TS=0` and
+`NUMCALC_COMPACT_D=0` and leave the three optional paths off. Use identical
+compiler and floating-point options for all comparisons. The frequency seed
+header provides helpers for a right-preconditioned correction solve. It
+does not enable warm starts in the standard CGS executable.
+
+The [multilevel regression](../tests/performance/README.md#multilevel-columns)
+compares intermediate products, recomputed residuals and output fields with
+the pre-layout revision `05ea287`. It also checks mirrored clusters, mixed
+elements, nonconsecutive columns and repeated frequencies. The historical
+benchmark timings below predate these changes.
+
+## Original performance release
 
 - Sparse ILU setup uses a stable counting transpose, sorted unique row patterns,
   and sparse intersections instead of repeated dense scans. Thresholds, scaling,

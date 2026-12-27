@@ -14,7 +14,12 @@ Set ``OMP_NUM_THREADS`` explicitly when running NumCalc. The default HRTF build
 writes ``pEvalGrid``, ``pBoundary``, and ``vBoundary`` and omits ``vEvalGrid``.
 Rebuild with ``EVALUATION_VELOCITY=1`` when evaluation velocity is required.
 
-The accepted optimizations include parallel D/T assembly, parallel
+The direct multilevel solver now uses checked 64-bit coefficient offsets and
+compact T, D and S column layouts. See the `current solver options
+<docs/performance.md#current-direct-multilevel-solver>`_ for the expanded
+control and optional near-field, paired-row and ILU paths.
+
+The earlier performance release included parallel D/T assembly, parallel
 postprocessing, and a coarsest-level matrix-vector layout. In three paired
 eight-thread runs per frequency against the first performance release
 (``9b386dc``), median wall time changed from 51.03 s to 44.00 s at 4 kHz and
