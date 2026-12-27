@@ -141,7 +141,7 @@ def main():
                  export_reference(work / "reference-source", REFERENCE))
     legacy = build(reference, work / "legacy", args.cxx, 1, instrument=instrument)
     binaries = [(legacy, 1, "legacy")]
-    for name in ("offsets", "cluster", "row_ilu", "frequency_seed"):
+    for name in ("offsets", "cluster", "row_ilu", "frequency_seed", "right_basis"):
         probe = work / name
         subprocess.run([args.cxx, "-std=c++11", "-O2", "-ffp-contract=off", "-I", str(SOURCE),
                         str(Path(__file__).with_name(name + "_probe.cpp")), "-o", str(probe)],

@@ -201,3 +201,16 @@ large coefficient offsets and malformed input. The multilevel suite checks
 the reported storage change, full-precision products and repeated solves
 with both ILU implementations. Add `--compact-near` to `check.py` to test
 the option with the main regression suite.
+
+### Physical Arnoldi columns
+
+`NC_RightBasis.h` is an optional helper for a right-preconditioned Arnoldi
+driver. It stores the exact preconditioned direction used by each operator
+product and accumulates the physical update directly. A restart discards the
+old columns. A restart length of m and n equations require space for up to
+n·m additional complex values. The main CGS driver is unchanged.
+
+The `right_basis` probe checks complex updates, nonzero starting iterates,
+disjoint output ranges, rejected columns, restart and size overflow. A
+two-dimensional example checks cancellation when a poorly conditioned
+linear transformation is applied after combining the basis vectors.
