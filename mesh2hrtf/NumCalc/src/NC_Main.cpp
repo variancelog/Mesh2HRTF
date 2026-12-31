@@ -99,6 +99,7 @@ int numExpansionTerms_;
 bool adapt_fmmlength_ = false;
 extern double ErroIterSols; // CGS stopping tolerance (NC_CommonFunctions.cpp), set by -cgs_tol
 bool adapt_round_ = false; // -adapt_round: adapted expansion length rounds half up (upstream always rounds down)
+double min_kr_ = 0.0; // -min_kr: drop MLFMM levels whose largest cluster has k*R below this (0 = off)
 int max_levels_ = 0; // -max_levels: cap on the number of MLFMM levels (0 = no cap)
 double slfmm_ratio_ = 1.0; // single-level FMM while wavelength / mesh diameter > this (upstream 1.0)
 int numIntegrationPointsUnitSphere_, numIntegrationPointsThetaDirection_, numIntegrationPointsPhiDirection_;
@@ -172,6 +173,7 @@ int main(int argc, char **argv)
       printf("-adapt_fmmlength: the truncation parameter of the multipole expansion is adapted to the radii of the cluster involved\n");
       printf("-adapt_round  : with -adapt_fmmlength, round the adapted expansion length half up like the non-adaptive one (upstream always rounds down)\n");
       printf("-cgs_tol  float : relative residual at which the CGS solver stops (default 1e-9)\n");
+      printf("-min_kr float : drop the finest multilevel FMM levels while wave number * largest cluster radius there is below this (low-frequency accuracy; default off)\n");
       printf("-max_levels int : at most this many multilevel FMM levels (finest levels dropped; default no cap)\n");
       printf("-slfmm_ratio float : use single-level FMM while wavelength / mesh diameter is above this (default 1.0; e.g. 1e9: multilevel at every frequency)\n");
       printf("-h            : this message\n");
@@ -210,6 +212,14 @@ int main(int argc, char **argv)
       if(i<argc) ErroIterSols = atof(argv[i]);
       if(i>=argc || !(ErroIterSols > 0.0 && ErroIterSols < 1.0)) {
         cerr << "\n-cgs_tol needs a number between 0 and 1.\n";
+        exit(-1);
+      }
+    }
+    else if(!strcmp(argv[i],"-min_kr")) {
+      i++;
+      if(i<argc) min_kr_ = atof(argv[i]);
+      if(i>=argc || !(min_kr_ > 0.0)) {
+        cerr << "\n-min_kr needs a number > 0.\n";
         exit(-1);
       }
     }
@@ -293,6 +303,7 @@ int main(int argc, char **argv)
     NCout << "NumCalc version: " << NUMCALC_BUILD_VERSION << endl;
     if(adapt_round_) NCout << "Option -adapt_round" << endl;
     if(ErroIterSols != 1.0e-9) NCout << "Option -cgs_tol " << ErroIterSols << endl;
+    if(min_kr_ > 0.0) NCout << "Option -min_kr " << min_kr_ << endl;
     if(max_levels_ > 0) NCout << "Option -max_levels " << max_levels_ << endl;
     if(slfmm_ratio_ != 1.0) NCout << "Option -slfmm_ratio " << slfmm_ratio_ << endl;
 
