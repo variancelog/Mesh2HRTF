@@ -71,6 +71,7 @@ ofstream NCout;
 FILE *inputFile_, *tmpFile_;
 //char jobTitle_[SIZE_LINE], versionNumber_[30];
 string jobTitle_, versionNumber_;
+static const char NUMCALC_BUILD_VERSION[] = "1.3.0-m2s.1-dev";  // Mesh2SOFA fork; bump when tagging v1.3.0-m2s.N
 int currentFrequency_, numFrequencies_, istart_;
 double firstFrequencyStep_, frequencyStepIncrement_;
 int numElementGroups_, numElements_, numNodes_, minExpansionTermsFMM_, liorcn_, numSymmetricPlanes_, numIncidentPlaneWaves_, numPointSources_,
@@ -158,6 +159,7 @@ int main(int argc, char **argv)
   i = 1;
   while (i < argc) {
     if(!strcmp(argv[i],"-h")) {
+      printf("NumCalc version %s\n", NUMCALC_BUILD_VERSION);
       printf("-istart   int : start index of iteration\n");
       printf("-iend     int : end index of iteration\n");
       printf("-nitermax int : max number of CGS iterations\n");
@@ -216,6 +218,7 @@ int main(int argc, char **argv)
 	cout << "\n---------- NumCalc started: " << d_t->tm_mday << "/" << d_t->tm_mon + 1 <<
 		"/" << d_t->tm_year + 1900 << " " << d_t->tm_hour << ":" << d_t->tm_min <<
 		":" << d_t->tm_sec << " ----------\n" << endl;
+	cout << "NumCalc version:    " << NUMCALC_BUILD_VERSION << "\n" << endl;
 
 #ifdef isWindows
 
@@ -252,6 +255,7 @@ int main(int argc, char **argv)
     NCout << "\nStart time: " << d_t->tm_mday << "/" << d_t->tm_mon + 1 << "/" <<
         d_t->tm_year + 1900 << " " << d_t->tm_hour << ":" << d_t->tm_min << ":" <<
         d_t->tm_sec << endl;
+    NCout << "NumCalc version: " << NUMCALC_BUILD_VERSION << endl;
 
 
       // delete and create the output directories if all freqsteps
