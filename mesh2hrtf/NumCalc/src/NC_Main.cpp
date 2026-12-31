@@ -717,8 +717,8 @@ void NC_ControlProgram(ofstream& NCout,int iend, bool estimate_ram, bool check_n
       const NCOffset bytes = nc_index::add(nc_index::product(nint, sizeof(int)),
                                             nc_index::product(ncmplx, sizeof(Complex)));
       const double gb = static_cast<double>(bytes) / 1.e9;
-      cout << "RAM Estimation: " << gb << " GByte\\n";
-      NCestim << currentFrequency_ + 1 << " " << frequency_ << " " << gb << "\\n";
+      cout << "RAM Estimation: " << gb << " GByte\n";
+      NCestim << currentFrequency_ + 1 << " " << frequency_ << " " << gb << "\n";
 
       continue; // end the freq loop
     }
