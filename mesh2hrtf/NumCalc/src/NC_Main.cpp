@@ -97,6 +97,7 @@ absolute convergence of the fmm expansion, let's take this now
 double maxClusterRadiusBE_, avgClusterRadiusBE_, minClusterRadiusBE_, maxClusterRadiusRM_, avgClusterRadiusRM_, minClusterRadiusRM_;
 int numExpansionTerms_;
 bool adapt_fmmlength_ = false;
+extern double ErroIterSols; // CGS stopping tolerance (NC_CommonFunctions.cpp), set by -cgs_tol
 bool adapt_round_ = false; // -adapt_round: adapted expansion length rounds half up (upstream always rounds down)
 double slfmm_ratio_ = 1.0; // single-level FMM while wavelength / mesh diameter > this (upstream 1.0)
 int numIntegrationPointsUnitSphere_, numIntegrationPointsThetaDirection_, numIntegrationPointsPhiDirection_;
@@ -169,6 +170,7 @@ int main(int argc, char **argv)
       printf("-check_normals : check if all normals point to the same domain\n");
       printf("-adapt_fmmlength: the truncation parameter of the multipole expansion is adapted to the radii of the cluster involved\n");
       printf("-adapt_round  : with -adapt_fmmlength, round the adapted expansion length half up like the non-adaptive one (upstream always rounds down)\n");
+      printf("-cgs_tol  float : relative residual at which the CGS solver stops (default 1e-9)\n");
       printf("-slfmm_ratio float : use single-level FMM while wavelength / mesh diameter is above this (default 1.0; e.g. 1e9: multilevel at every frequency)\n");
       printf("-h            : this message\n");
       exit(0);
@@ -200,6 +202,14 @@ int main(int argc, char **argv)
     }
     else if(!strcmp(argv[i],"-adapt_round")) {
       adapt_round_ = true;
+    }
+    else if(!strcmp(argv[i],"-cgs_tol")) {
+      i++;
+      if(i<argc) ErroIterSols = atof(argv[i]);
+      if(i>=argc || !(ErroIterSols > 0.0 && ErroIterSols < 1.0)) {
+        cerr << "\n-cgs_tol needs a number between 0 and 1.\n";
+        exit(-1);
+      }
     }
     else if(!strcmp(argv[i],"-slfmm_ratio")) {
       i++;
@@ -272,6 +282,7 @@ int main(int argc, char **argv)
         d_t->tm_sec << endl;
     NCout << "NumCalc version: " << NUMCALC_BUILD_VERSION << endl;
     if(adapt_round_) NCout << "Option -adapt_round" << endl;
+    if(ErroIterSols != 1.0e-9) NCout << "Option -cgs_tol " << ErroIterSols << endl;
     if(slfmm_ratio_ != 1.0) NCout << "Option -slfmm_ratio " << slfmm_ratio_ << endl;
 
 
