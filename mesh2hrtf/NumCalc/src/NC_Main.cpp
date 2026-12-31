@@ -1,6 +1,7 @@
 #include "NC_RowILU.h"
 #include "NC_FarRows.h"
 #include "NC_TranslationLayout.h"
+#include "NC_OpenMP.h"
 /*===========================================================================*\
  *                                                                            *
  *  File name:      NC_Main.cpp                                               *
@@ -165,6 +166,11 @@ int main(int argc, char **argv)
   while (i < argc) {
     if(!strcmp(argv[i],"-h")) {
       printf("NumCalc version %s\n", NUMCALC_BUILD_VERSION);
+#ifdef _OPENMP
+      printf("OpenMP: yes (max %d threads)\n", omp_get_max_threads());
+#else
+      printf("OpenMP: no\n");
+#endif
       printf("-istart   int : start index of iteration\n");
       printf("-iend     int : end index of iteration\n");
       printf("-nitermax int : max number of CGS iterations\n");
