@@ -136,6 +136,11 @@ Labsettradibem:
 		// see if the computation type and number of levels is changed
 		if(methodFMM_ == imultipori && numClusterLevels_ == nlevmlfmori) idifcomtyp = 0;
 
+		// -min_kr: a reused tree was checked at another frequency, build it anew if its finest
+		// level is now below the threshold (frequencies that go down within one process)
+		if(min_kr_ > 0.0 && methodFMM_ == 3 && imultipori == 3 &&
+			waveNumbers_*clulevarry[nlevmlfmori-1].RadiMaxLv < min_kr_) idifcomtyp = 1;
+
 		// compute sum of cluster pairs which is located in the frequency near field
 		npair_ne_sum = 0;
 		for(i=0; i<nlevmlfmori; i++) npair_ne_sum += n_Pair_NeaF[i];
