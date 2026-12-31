@@ -59,6 +59,7 @@ NCOffset n_Pair_NeaF[10], // number of cluster pairs located in the frequncy nea
 
 
 extern double slfmm_ratio_;
+extern int max_levels_;
 
 // the main program for addressing computations
 int NC_DeclareArrays
@@ -109,6 +110,7 @@ int NC_DeclareArrays
 				else
 				{
 					numClusterLevels_ = NC_EstimateNumLevelsMLFMM(NCout);
+					if(max_levels_ > 0 && numClusterLevels_ > max_levels_) numClusterLevels_ = max_levels_;
 					if(numClusterLevels_ == 1)
 					{
 						methodFMM_ = 1;
