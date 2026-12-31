@@ -86,6 +86,7 @@ Complex zBta3;
 const int GauFMBOrd3 = 2;
 thread_local double csiFMgau[GauFMBOrd3*GauFMBOrd3], etaFMgau[GauFMBOrd3*GauFMBOrd3], weiFMgau[GauFMBOrd3*GauFMBOrd3];
 extern bool adapt_fmmlength_;
+extern bool adapt_round_;
 
 // the main program for seting up the equation system
 void NC_SetupEquationSystem
@@ -894,7 +895,8 @@ void NC_BuildDforMLFMM
 	      double d = clulevarry[nlv].ClastArLv[i].RadiClus + clulevarry[nlv].ClastArLv[jcl].RadiClus;
 	      double rw = d*waveNumbers_ + 1.8*log10(d*waveNumbers_ + PI);
 	      expalength = (int)(rw);
-	      if((double)expalength - rw >= 0.5) expalength++;
+	      // upstream test is never true (always rounds down); -adapt_round fixes it
+	      if(adapt_round_ ? (rw - (double)expalength >= 0.5) : ((double)expalength - rw >= 0.5)) expalength++;
 	      if(expalength < minExpansionTermsFMM_) 
 		expalength = minExpansionTermsFMM_;
 	      NC_SphericalHankel(NCout, zH1m, expalength,dkij);
