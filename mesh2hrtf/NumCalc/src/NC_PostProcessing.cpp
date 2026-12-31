@@ -9,7 +9,7 @@ static const bool mradm_pressure_only = NUMCALC_EVALUATION_VELOCITY == 0;
 #include <chrono>
 #include <cstdio>
 #include <cerrno>
-#include <omp.h>
+#include "NC_OpenMP.h"
 struct MradmRegionTimer {
     const char* name;std::chrono::steady_clock::time_point start;
     explicit MradmRegionTimer(const char* n):name(n),start(std::chrono::steady_clock::now()){}

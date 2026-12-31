@@ -5,7 +5,7 @@
 
 #include <chrono>
 #include <cstdio>
-#include <omp.h>
+#include "NC_OpenMP.h"
 struct MradmRegionTimer {
     const char* name;std::chrono::steady_clock::time_point start;
     explicit MradmRegionTimer(const char* n):name(n),start(std::chrono::steady_clock::now()){}

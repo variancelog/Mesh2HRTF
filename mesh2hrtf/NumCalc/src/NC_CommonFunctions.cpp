@@ -6,7 +6,7 @@
 // acceleration, with pressure-only HRTF postprocessing.
 // Original authorship is retained below. License: EUPL-1.2 (LICENSE.txt).
 
-#include <omp.h>
+#include "NC_OpenMP.h"
 #include <chrono>
 #include <cstdio>
 static double mradm_precond_seconds=0.,mradm_spmv_seconds=0.;
