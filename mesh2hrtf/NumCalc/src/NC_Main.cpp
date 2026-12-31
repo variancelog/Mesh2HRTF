@@ -97,6 +97,7 @@ absolute convergence of the fmm expansion, let's take this now
 double maxClusterRadiusBE_, avgClusterRadiusBE_, minClusterRadiusBE_, maxClusterRadiusRM_, avgClusterRadiusRM_, minClusterRadiusRM_;
 int numExpansionTerms_;
 bool adapt_fmmlength_ = false;
+double slfmm_ratio_ = 1.0; // single-level FMM while wavelength / mesh diameter > this (upstream 1.0)
 int numIntegrationPointsUnitSphere_, numIntegrationPointsThetaDirection_, numIntegrationPointsPhiDirection_;
 int methodFMM_;
 bool boolComputeTVector_;
@@ -166,6 +167,7 @@ int main(int argc, char **argv)
       printf("-estimate_ram : estimation the RAM consumption of ML-FMM-BEM and write estimate to Memory.txt. Estimate is obtained from the number of non-zeros in the FMM matrices.\n");
       printf("-check_normals : check if all normals point to the same domain\n");
       printf("-adapt_fmmlength: the truncation parameter of the multipole expansion is adapted to the radii of the cluster involved\n");
+      printf("-slfmm_ratio float : use single-level FMM while wavelength / mesh diameter is above this (default 1.0; e.g. 1e9: multilevel at every frequency)\n");
       printf("-h            : this message\n");
       exit(0);
     }
@@ -193,6 +195,14 @@ int main(int argc, char **argv)
     }
     else if(!strcmp(argv[i],"-adapt_fmmlength")) {
       adapt_fmmlength_ = true;
+    }
+    else if(!strcmp(argv[i],"-slfmm_ratio")) {
+      i++;
+      if(i<argc) slfmm_ratio_ = atof(argv[i]);
+      if(i>=argc || !(slfmm_ratio_ > 0.0)) {
+        cerr << "\n-slfmm_ratio needs a number > 0.\n";
+        exit(-1);
+      }
     }
     else {
       cerr << "\nNumCalc was called with an unknown parameter or flag. Use NumCalc -h for help.\n";
@@ -256,6 +266,7 @@ int main(int argc, char **argv)
         d_t->tm_year + 1900 << " " << d_t->tm_hour << ":" << d_t->tm_min << ":" <<
         d_t->tm_sec << endl;
     NCout << "NumCalc version: " << NUMCALC_BUILD_VERSION << endl;
+    if(slfmm_ratio_ != 1.0) NCout << "Option -slfmm_ratio " << slfmm_ratio_ << endl;
 
 
       // delete and create the output directories if all freqsteps

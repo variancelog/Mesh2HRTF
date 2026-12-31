@@ -58,6 +58,8 @@ NCOffset n_Pair_NeaF[10], // number of cluster pairs located in the frequncy nea
 
 
 
+extern double slfmm_ratio_;
+
 // the main program for addressing computations
 int NC_DeclareArrays
 (
@@ -71,7 +73,7 @@ int NC_DeclareArrays
 	                        // (i = 0, 1, ..., numClusterLevels_-1) _PARAMETER_
 		thresholBEM = 80.0, // threshold of (wave length / diameter of BE mesh) for TBEM
 
-		thresholFMM1 = 1.0; // threshold of (wave length / diameter of BE mesh) for SLFMBEM
+		thresholFMM1 = slfmm_ratio_; // threshold of (wave length / diameter of BE mesh) for SLFMBEM (-slfmm_ratio, upstream 1.0)
 	int Max_Dofs_TBEM = 20000, // maximum number of unknowns for traditional BEM
 		Max_Dofs_FMM1 = 50000; // maximum number of unknowns for single level FMM
 	int idifcomtyp = 1, i;
